@@ -18,9 +18,8 @@ from app.routers.auth import limiter
 # Crea las tablas en la base de datos si no existen todavía.
 # (Para un proyecto en producción se usaría Alembic para migraciones,
 # pero para este avance esto es suficiente).
-Base.metadata.create_all(bind=engine)
 
-app = FastAPI(title="Panadería IA - API", version="0.1.0")
+app = FastAPI(title=" Café Mocca API", version="0.1.0")
 
 # --- Seguridad: límite de peticiones (usado por /auth/login) ---
 app.state.limiter = limiter
