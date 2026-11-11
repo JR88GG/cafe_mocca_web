@@ -1,4 +1,4 @@
-# Panadería IA — Backend (base de trabajo)
+# Cafe Mocca — Backend (base de trabajo)
 
 Este es el punto de partida del backend, **no el proyecto terminado**. Ya probé
 que corre sin errores (registro, login, JWT, control de acceso admin y

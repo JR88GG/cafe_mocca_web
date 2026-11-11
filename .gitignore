@@ -5,3 +5,5 @@ venv/
 .venv/
 panaderia.db
 cafe_mocca_schema.sql
+.opencode/
+AGENTS.md
