@@ -21,8 +21,11 @@ router = APIRouter(prefix="/productos", tags=["Productos"])
 
 @router.get("/", response_model=list[schemas.ProductoOut])
 def listar_productos(db: Session = Depends(get_db)):
-    return db.query(models.Producto).all()
-
+    return (
+        db.query(models.Producto)
+        .filter(models.Producto.activo.is_(True))
+        .all()
+    )
 
 @router.post("/", response_model=schemas.ProductoOut, status_code=status.HTTP_201_CREATED)
 def crear_producto(

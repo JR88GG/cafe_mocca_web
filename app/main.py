@@ -12,7 +12,7 @@ from slowapi.errors import RateLimitExceeded
 
 from app.config import settings
 from app.database import Base, engine
-from app.routers import auth, categorias
+from app.routers import Producto, auth, categorias
 from app.routers.auth import limiter
 
 # Crea las tablas en la base de datos si no existen todavía.
@@ -36,6 +36,7 @@ app.add_middleware(
 
 app.include_router(auth.router)
 app.include_router(categorias.router)
+app.include_router(Producto.router)
 
 
 @app.get("/", tags=["Estado"])

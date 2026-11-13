@@ -9,7 +9,7 @@ la contraseña (ni siquiera su hash) nunca sale en una respuesta de la API.
 """
 
 from datetime import datetime
-
+from decimal import Decimal
 from pydantic import BaseModel, EmailStr, Field
 
 
@@ -69,13 +69,16 @@ class ProductoCreate(BaseModel):
 
 class ProductoOut(BaseModel):
     id: int
-    nombre: str
-    precio_base: float
-    stock: int
     categoria_id: int
+    nombre: str
     descripcion: str | None = None
+    precio_base: Decimal
     imagen_url: str | None = None
-    
+    es_personalizable: bool
+    disponibilidad: str
+    horas_anticipacion: int
+    alergenos: str | None = None
+
     class Config:
         from_attributes = True
 
