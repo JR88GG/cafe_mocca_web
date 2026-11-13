@@ -11,6 +11,7 @@ un token JWT válido de un usuario con rol admin.
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 
 from app import models, schemas
 from app.database import get_db
@@ -33,16 +34,50 @@ def crear_producto(
     db: Session = Depends(get_db),
     admin: models.Usuario = Depends(get_current_admin),
 ):
-    ya_existe = db.query(models.Producto).filter(models.Producto.nombre == datos.nombre).first()
-    if ya_existe:
-        raise HTTPException(status_code=400, detail="Ese producto ya existe")
+    categoria = (
+        db.query(models.Categoria)
+        .filter(models.Categoria.id == datos.categoria_id)
+        .first()
+    )
+    if not categoria:
+        raise HTTPException(status_code=400, detail="La categoría indicada no existe")
 
-    nueva = models.Producto(nombre=datos.nombre, precio=datos.precio, stock=datos.stock)
+    ya_existe = (
+        db.query(models.Producto)
+        .filter(
+            models.Producto.categoria_id == datos.categoria_id,
+            models.Producto.nombre == datos.nombre,
+        )
+        .first()
+    )
+    if ya_existe:
+        raise HTTPException(
+            status_code=400,
+            detail="Ya existe un producto con ese nombre en esa categoría",
+        )
+
+    nueva = models.Producto(
+        categoria_id=datos.categoria_id,
+        nombre=datos.nombre,
+        descripcion=datos.descripcion,
+        precio_base=datos.precio_base,
+        imagen_url=datos.imagen_url,
+        es_personalizable=datos.es_personalizable,
+        disponibilidad=datos.disponibilidad,
+        horas_anticipacion=datos.horas_anticipacion,
+        alergenos=datos.alergenos,
+    )
     db.add(nueva)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=400,
+            detail="No se pudo crear el producto: datos inválidos o duplicados",
+        )
     db.refresh(nueva)
     return nueva
-
 
 @router.put("/{producto_id}", response_model=schemas.ProductoOut)
 def actualizar_producto(
@@ -55,10 +90,33 @@ def actualizar_producto(
     if not producto:
         raise HTTPException(status_code=404, detail="Producto no encontrado")
 
+    if datos.categoria_id != producto.categoria_id:
+        categoria = (
+            db.query(models.Categoria)
+            .filter(models.Categoria.id == datos.categoria_id)
+            .first()
+        )
+        if not categoria:
+            raise HTTPException(status_code=400, detail="La categoría indicada no existe")
+
+    producto.categoria_id = datos.categoria_id
     producto.nombre = datos.nombre
-    producto.precio = datos.precio
-    producto.stock = datos.stock
-    db.commit()
+    producto.descripcion = datos.descripcion
+    producto.precio_base = datos.precio_base
+    producto.imagen_url = datos.imagen_url
+    producto.es_personalizable = datos.es_personalizable
+    producto.disponibilidad = datos.disponibilidad
+    producto.horas_anticipacion = datos.horas_anticipacion
+    producto.alergenos = datos.alergenos
+
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=400,
+            detail="No se pudo actualizar: el nombre ya existe en esa categoría",
+        )
     db.refresh(producto)
     return producto
 
@@ -73,5 +131,5 @@ def eliminar_producto(
     if not producto:
         raise HTTPException(status_code=404, detail="Producto no encontrado")
 
-    db.delete(producto)
+    producto.activo = False
     db.commit()

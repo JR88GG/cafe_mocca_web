@@ -10,7 +10,8 @@ la contraseña (ni siquiera su hash) nunca sale en una respuesta de la API.
 
 from datetime import datetime
 from decimal import Decimal
-from pydantic import BaseModel, EmailStr, Field
+from typing import Literal
+from pydantic import BaseModel, EmailStr, Field, model_validator
 
 
 # ---------- Usuario / Autenticación ----------
@@ -57,14 +58,23 @@ class Token(BaseModel):
 
 
 # ---------- Producto ----------
-
 class ProductoCreate(BaseModel):
-    nombre: str = Field(min_length=2, max_length=100)
-    categoria_id: int
-    descripcion: str | None = Field(max_length=500, default=None)
-    precio_base: float = Field(gt=0)
-    imagen_url: str | None = Field(max_length=500, default=None)
-    stock: int = Field(ge=0)
+    nombre: str = Field(min_length=2, max_length=150)
+    categoria_id: int = Field(gt=0)
+    descripcion: str | None = Field(default=None, max_length=500)
+    precio_base: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
+    imagen_url: str | None = Field(default=None, max_length=255)
+    es_personalizable: bool = False
+    disponibilidad: Literal["inmediata", "bajo_pedido"] = "inmediata"
+    horas_anticipacion: int = Field(default=0, ge=0, le=720)
+    alergenos: str | None = Field(default=None, max_length=255)
+
+    @model_validator(mode="after")
+    def validar_anticipacion(self):
+        if self.disponibilidad == "bajo_pedido" and self.horas_anticipacion <= 0:
+            raise ValueError("bajo_pedido requiere horas_anticipacion mayor a 0")
+        return self
+
 
 
 class ProductoOut(BaseModel):
