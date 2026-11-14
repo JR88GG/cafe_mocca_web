@@ -96,3 +96,34 @@ class ProductoOut(BaseModel):
 class Token(BaseModel):
     access_token: str
     token_type: str = "bearer"
+
+# ---------- Inventario de producto terminado ----------
+
+class InventarioProductoCreate(BaseModel):
+    cantidad_disponible: int = Field(default=0, ge=0)
+    stock_minimo: int = Field(default=0, ge=0)
+
+
+class InventarioProductoUpdate(BaseModel):
+    cantidad_disponible: int | None = Field(default=None, ge=0)
+    stock_minimo: int | None = Field(default=None, ge=0)
+
+
+class ProductoBasicoOut(BaseModel):
+    id: int
+    nombre: str
+    disponibilidad: str
+
+    class Config:
+        from_attributes = True
+
+
+class InventarioProductoOut(BaseModel):
+    producto: ProductoBasicoOut
+    producto_id: int
+    cantidad_disponible: int
+    stock_minimo: int
+    actualizado_en: datetime
+
+    class Config:
+        from_attributes = True
