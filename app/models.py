@@ -18,6 +18,7 @@ from sqlalchemy import (
     ForeignKey,
     Integer,
     Numeric,
+    SmallInteger,
     String,
     Text,
 )
@@ -69,27 +70,35 @@ class Producto(Base):
     __tablename__ = "productos"
 
     id = Column(Integer, primary_key=True, index=True)
+    categoria_id = Column(Integer, ForeignKey("categorias.id"), nullable=False, index=True)
     nombre = Column(String(150), nullable=False)
-    categoria_id = Column(Integer, ForeignKey("categorias.id"), nullable=False)
     descripcion = Column(Text, nullable=True)
     precio_base = Column(Numeric(10, 2), nullable=False)
     imagen_url = Column(String(255), nullable=True)
-    activo = Column(Boolean, default=True)
+    es_personalizable = Column(Boolean, nullable=False, default=False)
+    disponibilidad = Column(String(12), nullable=False, default="inmediata")
+    horas_anticipacion = Column(SmallInteger, nullable=False, default=0)
+    alergenos = Column(String(255), nullable=True)
+    activo = Column(Boolean, nullable=False, default=True)
+    creado_en = Column(DateTime(timezone=True), nullable=False, default=datetime.utcnow)
 
     categoria = relationship("Categoria", back_populates="productos")
-    inventario = relationship("Inventario", back_populates="producto", uselist=False)
+    inventario = relationship("InventarioProducto", back_populates="producto", uselist=False)
     detalles_pedido = relationship("DetallePedido", back_populates="producto")
     historial_ventas = relationship("HistorialVenta", back_populates="producto")
     sugerencias_ia = relationship("SugerenciaIA", back_populates="producto")
 
+class InventarioProducto(Base):
+    __tablename__ = "inventario_producto"
 
-class Inventario(Base):
-    __tablename__ = "inventario"
-
-    id = Column(Integer, primary_key=True, index=True)
-    producto_id = Column(Integer, ForeignKey("productos.id"), unique=True, nullable=False)
-    cantidad_disponible = Column(Integer, default=0, nullable=False)
-    actualizado_en = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    producto_id = Column(
+        Integer,
+        ForeignKey("productos.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    cantidad_disponible = Column(Integer, nullable=False, default=0)
+    stock_minimo = Column(Integer, nullable=False, default=0)
+    actualizado_en = Column(DateTime(timezone=True), nullable=False, default=datetime.utcnow)
 
     producto = relationship("Producto", back_populates="inventario")
 

@@ -9,8 +9,9 @@ la contraseña (ni siquiera su hash) nunca sale en una respuesta de la API.
 """
 
 from datetime import datetime
-
-from pydantic import BaseModel, EmailStr, Field
+from decimal import Decimal
+from typing import Literal
+from pydantic import BaseModel, EmailStr, Field, model_validator
 
 
 # ---------- Usuario / Autenticación ----------
@@ -57,23 +58,36 @@ class Token(BaseModel):
 
 
 # ---------- Producto ----------
-
 class ProductoCreate(BaseModel):
-    nombre: str = Field(min_length=2, max_length=100)
-    precio: float = Field(gt=0)
-    stock: int = Field(ge=0)
+    nombre: str = Field(min_length=2, max_length=150)
+    categoria_id: int = Field(gt=0)
+    descripcion: str | None = Field(default=None, max_length=500)
+    precio_base: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
+    imagen_url: str | None = Field(default=None, max_length=255)
+    es_personalizable: bool = False
+    disponibilidad: Literal["inmediata", "bajo_pedido"] = "inmediata"
+    horas_anticipacion: int = Field(default=0, ge=0, le=720)
+    alergenos: str | None = Field(default=None, max_length=255)
+
+    @model_validator(mode="after")
+    def validar_anticipacion(self):
+        if self.disponibilidad == "bajo_pedido" and self.horas_anticipacion <= 0:
+            raise ValueError("bajo_pedido requiere horas_anticipacion mayor a 0")
+        return self
+
 
 
 class ProductoOut(BaseModel):
     id: int
+    categoria_id: int
     nombre: str
-    precio: float
-    stock: int
-
-    class Config:
-        from_attributes = True
-    
-    nombre: str
+    descripcion: str | None = None
+    precio_base: Decimal
+    imagen_url: str | None = None
+    es_personalizable: bool
+    disponibilidad: str
+    horas_anticipacion: int
+    alergenos: str | None = None
 
     class Config:
         from_attributes = True
@@ -82,3 +96,34 @@ class ProductoOut(BaseModel):
 class Token(BaseModel):
     access_token: str
     token_type: str = "bearer"
+
+# ---------- Inventario de producto terminado ----------
+
+class InventarioProductoCreate(BaseModel):
+    cantidad_disponible: int = Field(default=0, ge=0)
+    stock_minimo: int = Field(default=0, ge=0)
+
+
+class InventarioProductoUpdate(BaseModel):
+    cantidad_disponible: int | None = Field(default=None, ge=0)
+    stock_minimo: int | None = Field(default=None, ge=0)
+
+
+class ProductoBasicoOut(BaseModel):
+    id: int
+    nombre: str
+    disponibilidad: str
+
+    class Config:
+        from_attributes = True
+
+
+class InventarioProductoOut(BaseModel):
+    producto: ProductoBasicoOut
+    producto_id: int
+    cantidad_disponible: int
+    stock_minimo: int
+    actualizado_en: datetime
+
+    class Config:
+        from_attributes = True
