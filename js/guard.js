@@ -8,6 +8,6 @@
         usuario = null;
     }
     if (!token || !usuario || usuario.rol !== 'admin') {
-        window.location.replace('../login.html');
+        window.location.replace(RUTA_LOGIN);
     }
 })();

@@ -1,12 +1,9 @@
 const MoccaUI = {
-  esRutaAdmin() {
-    return window.location.pathname.includes("/admin/");
-  },
 
   resolverRuta(rutaRelativa) {
     if (!rutaRelativa) return "";
     if (rutaRelativa.startsWith("http") || rutaRelativa.startsWith("../")) return rutaRelativa;
-    return this.esRutaAdmin() ? `../${rutaRelativa}` : rutaRelativa;
+    return `../${rutaRelativa}`;
   },
 
   formatearMoneda(monto) {

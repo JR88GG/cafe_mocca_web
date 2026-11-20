@@ -43,7 +43,7 @@ export function logoutUser() {
     sessionStorage.removeItem(TOKEN_KEY);
     sessionStorage.removeItem(USER_KEY);
     const base = window.location.pathname.includes('/admin/') ? '../' : '';
-    window.location.replace(`${base}login.html`);
+    window.location.replace(RUTA_LOGIN);
 }
 
 export function getCurrentUser() {
@@ -55,5 +55,5 @@ export function getCurrentUser() {
 }
 
 export function rutaInicioPorRol(usuario) {
-    return usuario && usuario.rol === 'admin' ? 'admin/dashboard.html' : 'catalogo.html';
+    return usuario && usuario.rol === "admin" ? "../admin_vistas/dashboard.html" : "catalogo.html";
 }
