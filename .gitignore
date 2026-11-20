@@ -4,5 +4,4 @@ __pycache__/
 venv/
 .venv/
 cafe_mocca_schema.sql
-proba.py
 rubrica.md
