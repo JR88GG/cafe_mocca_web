@@ -3,6 +3,5 @@ __pycache__/
 *.pyc
 venv/
 .venv/
-panaderia.db
 cafe_mocca_schema.sql
 rubrica.md

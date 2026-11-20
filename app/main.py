@@ -12,15 +12,14 @@ from slowapi.errors import RateLimitExceeded
 
 from app.config import settings
 from app.database import Base, engine
-from app.routers import auth, categorias
+from app.routers import Producto, auth, categorias, inventario
 from app.routers.auth import limiter
 
 # Crea las tablas en la base de datos si no existen todavía.
 # (Para un proyecto en producción se usaría Alembic para migraciones,
 # pero para este avance esto es suficiente).
-Base.metadata.create_all(bind=engine)
 
-app = FastAPI(title="Panadería IA - API", version="0.1.0")
+app = FastAPI(title=" Café Mocca API", version="0.1.0")
 
 # --- Seguridad: límite de peticiones (usado por /auth/login) ---
 app.state.limiter = limiter
@@ -37,6 +36,8 @@ app.add_middleware(
 
 app.include_router(auth.router)
 app.include_router(categorias.router)
+app.include_router(Producto.router)
+app.include_router(inventario.router)
 
 
 @app.get("/", tags=["Estado"])
