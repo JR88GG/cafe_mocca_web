@@ -1,53 +1,59 @@
 // js/auth.js
+const TOKEN_KEY = 'token';
+const USER_KEY = 'user';
 
-/**
- * Inicia sesión enviando credenciales
- */
-async function loginUser(email, password) {
+export async function loginUser(email, password) {
+    const formData = new URLSearchParams();
+    formData.append('username', email);
+    formData.append('password', password);
+
+    const response = await fetch(`${API_BASE_URL}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: formData
+    });
+
+    if (!response.ok) {
+        const err = await response.json().catch(() => ({}));
+        const error = new Error(
+            response.status === 429
+                ? 'Demasiados intentos. Espera un minuto.'
+                : (err.detail || 'Correo o contraseña incorrectos')
+        );
+        error.status = response.status;
+        throw error;
+    }
+
+    const data = await response.json();
+    sessionStorage.setItem(TOKEN_KEY, data.access_token);
+
+    const usuario = await apiFetch('/auth/me');
+    sessionStorage.setItem(USER_KEY, JSON.stringify(usuario));
+    return usuario;
+}
+
+export async function registerUser({ nombre, email, password }) {
+    return await apiFetch('/auth/registro', {
+        method: 'POST',
+        body: JSON.stringify({ nombre, email, password })
+    });
+}
+
+export function logoutUser() {
+    sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(USER_KEY);
+    const base = window.location.pathname.includes('/admin/') ? '../' : '';
+    window.location.replace(`${base}login.html`);
+}
+
+export function getCurrentUser() {
     try {
-        const formData = new URLSearchParams();
-        formData.append('username', email);
-        formData.append('password', password);
-
-        const response = await fetch('http://127.0.0.1:8000/auth/login', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/x-www-form-urlencoded'
-            },
-            body: formData
-        });
-
-        if (!response.ok) {
-            const err = await response.json().catch(() => ({}));
-            throw new Error(err.detail || 'Credenciales incorrectas o error de autenticación.');
-        }
-
-        const data = await response.json();
-        
-        // Guardar el token JWT exclusivamente en sessionStorage
-        sessionStorage.setItem('token', data.access_token);
-        
-        showToast('¡Inicio de sesión exitoso!', 'success');
-        return true;
-    } catch (error) {
-        console.error('Error en login:', error);
-        showToast(error.message, 'danger');
-        return false;
+        return JSON.parse(sessionStorage.getItem(USER_KEY) || 'null');
+    } catch {
+        return null;
     }
 }
 
-/**
- * Cierra la sesión del usuario limpiando el sessionStorage
- */
-function logoutUser() {
-    sessionStorage.removeItem('token');
-    sessionStorage.removeItem('user');
-    window.location.href = '/login.html';
-}
-
-/**
- * Verifica si el usuario tiene un token activo
- */
-function isAuthenticated() {
-    return !!sessionStorage.getItem('token');
+export function rutaInicioPorRol(usuario) {
+    return usuario && usuario.rol === 'admin' ? 'admin/dashboard.html' : 'catalogo.html';
 }

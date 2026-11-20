@@ -1,0 +1,12 @@
+8Refused to apply style from '<URL>' because its MIME type ('text/html') is not a supported stylesheet MIME type, and strict MIME checking is enabled.
+login.html:1 Refused to apply style from 'http://127.0.0.1:5500/vistas/css/tokens.css' because its MIME type ('text/html') is not a supported stylesheet MIME type, and strict MIME checking is enabled.
+login.html:1 Refused to apply style from 'http://127.0.0.1:5500/vistas/css/components.css' because its MIME type ('text/html') is not a supported stylesheet MIME type, and strict MIME checking is enabled.
+login.html:1 Refused to apply style from 'http://127.0.0.1:5500/vistas/css/base.css' because its MIME type ('text/html') is not a supported stylesheet MIME type, and strict MIME checking is enabled.
+login.html:1 Refused to apply style from 'http://127.0.0.1:5500/vistas/css/tokens.css' because its MIME type ('text/html') is not a supported stylesheet MIME type, and strict MIME checking is enabled.
+login.html:1 Refused to apply style from 'http://127.0.0.1:5500/vistas/css/components.css' because its MIME type ('text/html') is not a supported stylesheet MIME type, and strict MIME checking is enabled.
+login.html:1 Refused to apply style from 'http://127.0.0.1:5500/vistas/css/tokens.css' because its MIME type ('text/html') is not a supported stylesheet MIME type, and strict MIME checking is enabled.
+login.html:1 Refused to apply style from 'http://127.0.0.1:5500/vistas/css/components.css' because its MIME type ('text/html') is not a supported stylesheet MIME type, and strict MIME checking is enabled.
+login.html:1 Refused to apply style from 'http://127.0.0.1:5500/vistas/css/base.css' because its MIME type ('text/html') is not a supported stylesheet MIME type, and strict MIME checking is enabled.
+login.html:173  GET http://127.0.0.1:5500/vistas/js/auth.js net::ERR_ABORTED 404 (Not Found)
+logo-cafe-mocca.webp:1  GET http://127.0.0.1:5500/vistas/img/logo/logo-cafe-mocca.webp 404 (Not Found)
+barista-latte-art.webp:1  GET http://127.0.0.1:5500/vistas/img/productos/barista-latte-art.webp 404 (Not Found)

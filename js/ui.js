@@ -90,13 +90,38 @@ const MoccaUI = {
     }
   },
 
-  async cargarDatos(endpointUrl, mockJsonPath) {
-    const url = USE_MOCK_DATA ? this.resolverRuta(mockJsonPath) : `${API_BASE_URL}${endpointUrl}`;
-    const respuesta = await fetch(url);
-    if (!respuesta.ok) {
-      throw new Error(`Error HTTP ${respuesta.status}`);
+   async cargarDatos(endpointUrl, mockJsonPath, usarMockSiFalla = false) {
+    if (USE_MOCK_DATA) {
+      const respuesta = await fetch(this.resolverRuta(mockJsonPath));
+      if (!respuesta.ok) throw new Error(`Error HTTP ${respuesta.status}`);
+      return await respuesta.json();
     }
-    return await respuesta.json();
+    try {
+      return await apiFetch(endpointUrl);
+    } catch (error) {
+      if (usarMockSiFalla && mockJsonPath) {
+        const respuesta = await fetch(this.resolverRuta(mockJsonPath));
+        if (respuesta.ok) return await respuesta.json();
+      }
+      throw error;
+    }
+  },
+
+  async cargarCategorias() {
+    try {
+      return await this.cargarDatos("/categorias", "data/categorias.json");
+    } catch {
+      return [];
+    }
+  },
+
+  async cargarProductos() {
+    const [productos, categorias] = await Promise.all([
+      this.cargarDatos("/productos", "data/productos.json"),
+      this.cargarCategorias()
+    ]);
+    const mapa = mapaDeCategorias(categorias);
+    return productos.map((p) => adaptarProducto(p, mapa));
   },
 
   async cargarHorariosFooter() {
@@ -241,8 +266,8 @@ const MoccaUI = {
     if (!contenedor || !estado) return;
 
     try {
-      const productos = await this.cargarDatos("/productos", "data/productos.json");
-      const destacados = productos.filter((p) => p.activo && p.destacado);
+      const productos = await this.cargarProductos();
+      const destacados = productos.filter((p) => p.activo && p.imagen_url).slice(0, 4);
       estado.classList.add("d-none");
       contenedor.replaceChildren();
 
@@ -261,7 +286,7 @@ const MoccaUI = {
     }
   },
 
-  async inicializarCatalogo() {
+   async inicializarCatalogo() {
     const grid = document.getElementById("catalogo-grid");
     const estado = document.getElementById("catalogo-estado");
     const buscador = document.getElementById("catalogo-buscar");
@@ -291,37 +316,50 @@ const MoccaUI = {
       }
 
       estado.classList.add("d-none");
-      filtrados.forEach((prod) => {
-        grid.appendChild(this.crearTarjetaProducto(prod));
+      filtrados.forEach((prod) => grid.appendChild(this.crearTarjetaProducto(prod)));
+    };
+
+    const crearChip = (texto, valor) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "mocca-chip";
+      btn.setAttribute("data-categoria", valor);
+      btn.setAttribute("aria-pressed", "false");
+      btn.textContent = texto;
+      if (valor === categoriaActual) {
+        btn.classList.add("active");
+        btn.setAttribute("aria-pressed", "true");
+      }
+      btn.addEventListener("click", () => {
+        categoriaActual = valor;
+        chipsContainer.querySelectorAll("button[data-categoria]").forEach((b) => {
+          const activo = b === btn;
+          b.classList.toggle("active", activo);
+          b.setAttribute("aria-pressed", String(activo));
+        });
+        renderizar();
       });
+      return btn;
     };
 
     try {
-      productosGlobal = await this.cargarDatos("/productos", "data/productos.json");
-      renderizar();
-
-      if (buscador) {
-        buscador.addEventListener("input", renderizar);
-      }
+      const [productos, categorias] = await Promise.all([
+        this.cargarProductos(),
+        this.cargarCategorias()
+      ]);
+      productosGlobal = productos;
 
       if (chipsContainer) {
-        const botones = chipsContainer.querySelectorAll("button[data-categoria]");
-        botones.forEach((btn) => {
-          btn.addEventListener("click", () => {
-            botones.forEach((b) => {
-              b.classList.remove("active");
-              b.setAttribute("aria-pressed", "false");
-            });
-            btn.classList.add("active");
-            btn.setAttribute("aria-pressed", "true");
-            categoriaActual = btn.getAttribute("data-categoria") || "Todos";
-            renderizar();
-          });
-        });
+        chipsContainer.replaceChildren();
+        chipsContainer.appendChild(crearChip("Todos", "Todos"));
+        categorias.forEach((c) => chipsContainer.appendChild(crearChip(c.nombre, c.nombre)));
       }
+
+      renderizar();
+      if (buscador) buscador.addEventListener("input", renderizar);
     } catch {
       estado.classList.remove("d-none");
-      estado.textContent = "No pudimos cargar el menú de Café Mocca. Verifica tu conexión y reintenta.";
+      estado.textContent = "No pudimos cargar el menú de Café Mocca. Verifica que la API esté en línea y reintenta.";
     }
   },
 
@@ -334,7 +372,7 @@ const MoccaUI = {
     const idParam = Number.parseInt(params.get("id") || "1", 10);
 
     try {
-      const productos = await this.cargarDatos("/productos", "data/productos.json");
+      const productos = await this.cargarProductos();
       const producto = productos.find((p) => p.id === idParam) || productos[0];
 
       if (!producto) {
@@ -429,7 +467,7 @@ const MoccaUI = {
     };
 
     try {
-      const productos = await this.cargarDatos("/productos", "data/productos.json");
+      const productos = await this.cargarProductos();
       const encontrado = productos.find((p) => p.es_personalizable);
       if (encontrado) productoBase = encontrado;
     } catch {
@@ -487,8 +525,8 @@ const MoccaUI = {
 
     try {
       const [pedidos, insumos] = await Promise.all([
-        this.cargarDatos("/pedidos", "data/pedidos.json"),
-        this.cargarDatos("/insumos", "data/insumos.json")
+        this.cargarDatos("/pedidos", "data/pedidos.json", true),
+        this.cargarDatos("/insumos", "data/insumos.json", true)
       ]);
 
       const bajos = insumos.filter((i) => i.estado === "Bajo" || i.estado === "Sin stock");
@@ -547,7 +585,6 @@ const MoccaUI = {
     const inputBuscar = document.getElementById("pedidos-buscar");
     const selectEstado = document.getElementById("pedidos-filtro-estado");
     if (!tbody) return;
-
     let pedidosLista = [];
 
     const renderizarTabla = () => {
@@ -657,7 +694,7 @@ const MoccaUI = {
     };
 
     try {
-      pedidosLista = await this.cargarDatos("/pedidos", "data/pedidos.json");
+      pedidosLista = await this.cargarDatos("/pedidos", "data/pedidos.json", true);
       renderizarTabla();
       if (inputBuscar) inputBuscar.addEventListener("input", renderizarTabla);
       if (selectEstado) selectEstado.addEventListener("change", renderizarTabla);
@@ -687,7 +724,7 @@ const MoccaUI = {
     }
 
     try {
-      const productos = await this.cargarDatos("/productos", "data/productos.json");
+      const productos = await this.cargarProductos();
       tbody.replaceChildren();
 
       productos.forEach((prod) => {

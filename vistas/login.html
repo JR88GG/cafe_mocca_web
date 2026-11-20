@@ -218,14 +218,9 @@
             btn.disabled = true;
             btn.textContent = 'Verificando...';
 
-            try {
-                const success = await loginUser(email, password);
-                if (success) {
-                    window.location.href = 'catalogo.html';
-                } else {
-                    btn.disabled = false;
-                    btn.textContent = 'Ingresar a mi Cuenta';
-                }
+             try {
+                const usuario = await loginUser(email, password);
+                window.location.href = rutaInicioPorRol(usuario);
             } catch (error) {
                 showAlert(error.message || 'Credenciales incorrectas.');
                 btn.disabled = false;
@@ -241,28 +236,18 @@
             const email = document.getElementById('reg-email').value.trim();
             const password = document.getElementById('reg-password').value.trim();
 
-            if (!nombre || !email || !password) {
-                showAlert('Por favor completa todos los campos requeridos.');
+            if (password.length < 8) {
+                showAlert('La contraseña debe tener al menos 8 caracteres.');
                 return;
             }
 
-            const btn = document.getElementById('btn-reg-submit');
-            btn.disabled = true;
-            btn.textContent = 'Procesando...';
-
             try {
-                if (typeof register === 'function') {
-                    await register({ nombre, email, password });
-                }
-                window.location.href = 'catalogo.html';
+                await registerUser({ nombre, email, password });
+                showAlert('Cuenta creada. Iniciando sesión...');
+                const usuario = await loginUser(email, password);
+                window.location.href = rutaInicioPorRol(usuario);
             } catch (error) {
-                if (error.status === 422) {
-                    showAlert('Los datos ingresados no cumplen con el formato requerido.');
-                } else if (error.status === 429) {
-                    showAlert('Demasiadas solicitudes. Por favor espera unos minutos.');
-                } else {
-                    showAlert(error.message || 'Error al procesar el registro.');
-                }
+                showAlert(error.message || 'No se pudo crear la cuenta.');
                 btn.disabled = false;
                 btn.textContent = 'Registrarme en Café Mocca';
             }
