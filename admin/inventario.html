@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Café Mocca — Control de Inventario</title>
+
+    <!-- Bootstrap 5.3 CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@600;700&display=swap" rel="stylesheet">
+
+    <!-- Hojas de estilo del proyecto -->
+    <link rel="stylesheet" href="../css/tokens.css">
+    <link rel="stylesheet" href="../css/base.css">
+    <link rel="stylesheet" href="../css/components.css">
+    <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body class="d-flex flex-column min-vh-100 bg-light">
+
+    <div class="mocca-admin-wrapper d-flex min-vh-100 position-relative">
+        
+        <!-- Sidebar Fijo en Desktop (>=992px) y Offcanvas en Móvil (<992px) -->
+        <aside class="offcanvas-lg offcanvas-start mocca-sidebar d-flex flex-column justify-content-between p-3 border-end bg-white position-fixed h-100 mocca-u-3e0306" tabindex="-1" id="sidebarAdmin" aria-labelledby="sidebarAdminLabel">
+            <div>
+                <div class="d-flex align-items-center justify-content-between pb-3 mb-3 border-bottom">
+                    <a href="../index.html" class="text-decoration-none d-flex align-items-center gap-2">
+                        <img class="mocca-u-48e076" src="../img/logo/logo-cafe-mocca.webp" alt="Logo Café Mocca" width="110" height="36" loading="lazy">
+                    </a>
+                    <button type="button" class="btn-close d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#sidebarAdmin" aria-label="Cerrar menú lateral"></button>
+                </div>
+                <p id="sidebarAdminLabel" class="small texto-suave fw-semibold text-uppercase px-2 mb-2 text-muted mocca-u-dcab71">Panel Administrativo</p>
+
+                <nav aria-label="Menú de administración">
+                    <ul class="list-unstyled d-flex flex-column gap-1 mb-0">
+                        <li><a href="dashboard.html" class="mocca-side-link nav-link px-2 py-2 rounded text-dark"><i class="bi bi-bar-chart-fill me-2" aria-hidden="true"></i>Dashboard</a></li>
+                        <li><a href="pedidos.html" class="mocca-side-link nav-link px-2 py-2 rounded text-dark"><i class="bi bi-box-seam me-2" aria-hidden="true"></i>Pedidos</a></li>
+                        <li><a href="inventario.html" class="mocca-side-link nav-link px-2 py-2 rounded active fw-bold mocca-u-5a2d59" aria-current="page"><i class="bi bi-clipboard-data me-2" aria-hidden="true"></i>Inventario</a></li>
+                        <li><a href="sugerencias-ia.html" class="mocca-side-link nav-link px-2 py-2 rounded text-dark"><i class="bi bi-stars me-2" aria-hidden="true"></i>Sugerencias IA</a></li>
+                        <li><a href="catalogo.html" class="mocca-side-link nav-link px-2 py-2 rounded text-dark"><i class="bi bi-cup-hot me-2" aria-hidden="true"></i>Catálogo y Recetas</a></li>
+                    </ul>
+                </nav>
+            </div>
+            <div class="pt-3 border-top small text-muted text-center">
+                <span>Café Mocca Admin v2.0</span>
+            </div>
+        </aside>
+
+        <!-- Contenedor Principal de la Página -->
+        <div class="flex-grow-1 d-flex flex-column main-content-wrapper w-100">
+            
+            <!-- Header Navbar Superior para Móviles y Acceso Rápido -->
+            <header class="navbar navbar-expand-lg bg-white border-bottom shadow-sm py-2 px-3 sticky-top">
+                <div class="container-fluid px-0">
+                    <button class="btn btn-outline-secondary d-lg-none me-2 btn-sm" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebarAdmin" aria-controls="sidebarAdmin" aria-label="Abrir menú lateral">
+                        <i class="bi bi-list fs-5"></i>
+                    </button>
+                    <span class="font-title fw-bold fs-5 mocca-u-b0166e">📦 Control de Inventario</span>
+                    <div class="ms-auto d-flex gap-2">
+                        <a href="sugerencias-ia.html" class="btn btn-outline-secondary btn-sm rounded-pill px-3">Sugerencias IA</a>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Contenido Principal -->
+            <main class="container-fluid p-4 flex-grow-1 mocca-u-19de0a">
+                
+                <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+                    <div>
+                        <h1 class="font-title fw-bold fs-4 mb-1 mocca-u-b0166e">Gestión de Stock y Movimientos</h1>
+                        <p class="text-muted small mb-0">Control en tiempo real de insumos, stock de productos terminados y registro de mermas/compras.</p>
+                    </div>
+                    <button class="btn btn-mocca-primary btn-sm px-3 py-2" data-bs-toggle="modal" data-bs-target="#modalMovimiento">
+                        ➕ Registrar Movimiento
+                    </button>
+                </div>
+
+                <div class="mocca-card p-3 shadow-sm mb-4">
+                    <ul class="nav nav-tabs nav-tabs-mocca mb-3" id="inventarioTabs" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active" id="tab-insumos" data-bs-toggle="tab" data-bs-target="#panel-insumos" type="button" role="tab">1. Insumos</button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="tab-productos" data-bs-toggle="tab" data-bs-target="#panel-productos" type="button" role="tab">2. Productos Terminados</button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="tab-movimientos" data-bs-toggle="tab" data-bs-target="#panel-movimientos" type="button" role="tab">3. Movimientos</button>
+                        </li>
+                    </ul>
+
+                    <div class="tab-content" id="inventarioTabsContent">
+                        
+                        <!-- PESTAÑA 1: INSUMOS -->
+                        <div class="tab-pane fade show active" id="panel-insumos" role="tabpanel">
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle small mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Insumo</th>
+                                            <th>Categoría</th>
+                                            <th>Stock Actual</th>
+                                            <th>Unidad</th>
+                                            <th>Estado</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tbody-insumos"></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- PESTAÑA 2: PRODUCTOS TERMINADOS -->
+                        <div class="tab-pane fade" id="panel-productos" role="tabpanel">
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle small mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Producto</th>
+                                            <th>Categoría</th>
+                                            <th>Disponible</th>
+                                            <th>Precio Venta</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tbody-productos"></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- PESTAÑA 3: MOVIMIENTOS -->
+                        <div class="tab-pane fade" id="panel-movimientos" role="tabpanel">
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle small mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Fecha</th>
+                                            <th>Tipo</th>
+                                            <th>Elemento</th>
+                                            <th>Cantidad</th>
+                                            <th>Detalle / Motivo</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tbody-movimientos"></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+            </main>
+
+            <!-- Footer -->
+            <footer class="py-3 text-center bg-white border-top mt-auto">
+                <div class="container-fluid">
+                    <p class="small text-muted mb-0 mocca-u-af89d6">&copy; 2026 Café Mocca · Pastelería y Bistro.</p>
+                </div>
+            </footer>
+        </div>
+    </div>
+
+    <!-- MODAL EMERGENTE: REGISTRAR MOVIMIENTO -->
+    <div class="modal fade" id="modalMovimiento" tabindex="-1" aria-labelledby="modalMovimientoLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header border-bottom">
+                    <h5 class="modal-title font-title fw-bold fs-6 mocca-u-b0166e" id="modalMovimientoLabel">Registrar Movimiento de Inventario</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <form id="form-movimiento" novalidate>
+                    <div class="modal-body vstack gap-2 py-3">
+                        
+                        <div>
+                            <label class="form-label fw-semibold small mb-1 mocca-u-b0166e" for="select-tipo-movimiento">Tipo de Movimiento *</label>
+                            <select class="form-select form-select-mocca" id="select-tipo-movimiento" required>
+                                <option value="compra" selected>📦 Compra (Ingreso de Stock)</option>
+                                <option value="merma">🗑️ Merma (Pérdida / Desecho)</option>
+                                <option value="ajuste">⚙️ Ajuste Manual</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="form-label fw-semibold small mb-1 mocca-u-b0166e" for="select-insumo-movimiento">Insumo / Producto *</label>
+                            <select class="form-select form-select-mocca" id="select-insumo-movimiento" required>
+                                <option value="">Seleccionar elemento...</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="form-label fw-semibold small mb-1 mocca-u-b0166e" for="input-cantidad-movimiento">Cantidad *</label>
+                            <input type="number" step="0.01" min="0.01" class="form-control form-control-mocca" id="input-cantidad-movimiento" placeholder="Ej. 5.0" required>
+                        </div>
+
+                        <div id="campo-motivo-merma" class="d-none">
+                            <label class="form-label fw-semibold small mb-1 text-danger" for="input-motivo-merma">Motivo de Merma *</label>
+                            <select class="form-select form-select-mocca" id="input-motivo-merma">
+                                <option value="">Seleccionar motivo...</option>
+                                <option value="vencimiento">Producto Vencido</option>
+                                <option value="dano">Dañado / Derramado</option>
+                                <option value="calidad">Falla de Calidad</option>
+                            </select>
+                        </div>
+
+                        <div id="campo-costo-compra">
+                            <label class="form-label fw-semibold small mb-1 mocca-u-b0166e" for="input-costo-compra">Costo Total ($) *</label>
+                            <input type="number" step="0.01" min="0.01" class="form-control form-control-mocca" placeholder="0.00" id="input-costo-compra">
+                        </div>
+
+                    </div>
+                    <div class="modal-footer border-top py-2">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-mocca-primary btn-sm px-3">Guardar Movimiento</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const cacheBuster = '?t=' + Date.now();
+
+            // 1. Cargar los 20 Insumos desde ../data/insumos.json
+            fetch('../data/insumos.json' + cacheBuster)
+                .then(res => res.json())
+                .then(insumos => {
+                    const tbodyInsumos = document.getElementById('tbody-insumos');
+                    const selectInsumo = document.getElementById('select-insumo-movimiento');
+                    tbodyInsumos.textContent = '';
+
+                    insumos.forEach(item => {
+                        const tr = document.createElement('tr');
+
+                        const tdNombre = document.createElement('td');
+                        tdNombre.className = 'fw-semibold';
+                        tdNombre.textContent = item.nombre;
+
+                        const tdCat = document.createElement('td');
+                        tdCat.textContent = item.categoria;
+
+                        const tdStock = document.createElement('td');
+                        tdStock.textContent = item.stock_actual;
+
+                        const tdUnidad = document.createElement('td');
+                        tdUnidad.textContent = item.unidad;
+
+                        const tdEstado = document.createElement('td');
+                        const badge = document.createElement('span');
+                        let claseBadge = 'badge bg-success';
+                        if (item.estado === 'Bajo Stock') claseBadge = 'badge bg-warning text-dark';
+                        if (item.estado === 'Crítico') claseBadge = 'badge bg-danger';
+                        badge.className = claseBadge;
+                        badge.textContent = item.estado;
+                        tdEstado.appendChild(badge);
+
+                        tr.append(tdNombre, tdCat, tdStock, tdUnidad, tdEstado);
+                        tbodyInsumos.appendChild(tr);
+
+                        // Agregar también al selector del modal
+                        const opt = document.createElement('option');
+                        opt.value = item.id;
+                        opt.textContent = item.nombre + ' (' + item.unidad + ')';
+                        selectInsumo.appendChild(opt);
+                    });
+                })
+                .catch(err => console.error('Error cargando insumos:', err));
+
+            // 2. Cargar Productos Terminados desde ../data/productos.json
+            fetch('../data/productos.json' + cacheBuster)
+                .then(res => res.json())
+                .then(productos => {
+                    const tbodyProductos = document.getElementById('tbody-productos');
+                    tbodyProductos.textContent = '';
+
+                    productos.forEach(prod => {
+                        const tr = document.createElement('tr');
+
+                        const tdNombre = document.createElement('td');
+                        tdNombre.className = 'fw-semibold';
+                        tdNombre.textContent = prod.nombre.replace(' (Ejemplo)', '');
+
+                        const tdCat = document.createElement('td');
+                        tdCat.textContent = prod.categoria;
+
+                        const tdDisp = document.createElement('td');
+                        tdDisp.textContent = prod.disponible_hoy ? 'En vitrina (Disponible)' : 'Bajo pedido';
+
+                        const tdPrecio = document.createElement('td');
+                        tdPrecio.textContent = '$' + Number(prod.precio_base).toFixed(2);
+
+                        tr.append(tdNombre, tdCat, tdDisp, tdPrecio);
+                        tbodyProductos.appendChild(tr);
+                    });
+                })
+                .catch(err => console.error('Error cargando productos:', err));
+
+            // 3. Cargar Movimientos desde ../data/movimientos.json
+            fetch('../data/movimientos.json' + cacheBuster)
+                .then(res => res.json())
+                .then(movimientos => {
+                    const tbodyMov = document.getElementById('tbody-movimientos');
+                    tbodyMov.textContent = '';
+
+                    movimientos.forEach(mov => {
+                        const tr = document.createElement('tr');
+
+                        const tdFecha = document.createElement('td');
+                        tdFecha.textContent = mov.fecha ? mov.fecha.split('T')[0] : '2026-10-25';
+
+                        const tdTipo = document.createElement('td');
+                        const badge = document.createElement('span');
+                        const esEntrada = mov.tipo && mov.tipo.toLowerCase() === 'entrada';
+                        badge.className = esEntrada ? 'badge bg-primary' : 'badge bg-danger';
+                        badge.textContent = esEntrada ? 'Compra / Entrada' : 'Salida / Merma';
+                        tdTipo.appendChild(badge);
+
+                        const tdElem = document.createElement('td');
+                        tdElem.textContent = mov.insumo;
+
+                        const tdCant = document.createElement('td');
+                        const signo = esEntrada ? '+' : '-';
+                        tdCant.textContent = `${signo}${mov.cantidad} ${mov.unidad || ''}`;
+
+                        const tdMotivo = document.createElement('td');
+                        tdMotivo.textContent = mov.motivo;
+
+                        tr.append(tdFecha, tdTipo, tdElem, tdCant, tdMotivo);
+                        tbodyMov.appendChild(tr);
+                    });
+                })
+                .catch(err => console.error('Error cargando movimientos:', err));
+
+            // 4. Lógica del Modal de Movimientos
+            const selectTipo = document.getElementById('select-tipo-movimiento');
+            const campoMerma = document.getElementById('campo-motivo-merma');
+            const inputMerma = document.getElementById('input-motivo-merma');
+            const campoCompra = document.getElementById('campo-costo-compra');
+            const inputCompra = document.getElementById('input-costo-compra');
+
+            selectTipo.addEventListener('change', () => {
+                const valor = selectTipo.value;
+                if (valor === 'merma') {
+                    campoMerma.classList.remove('d-none');
+                    inputMerma.setAttribute('required', 'required');
+                    campoCompra.classList.add('d-none');
+                    inputCompra.removeAttribute('required');
+                } else if (valor === 'compra') {
+                    campoCompra.classList.remove('d-none');
+                    inputCompra.setAttribute('required', 'required');
+                    campoMerma.classList.add('d-none');
+                    inputMerma.removeAttribute('required');
+                } else {
+                    campoMerma.classList.add('d-none');
+                    inputMerma.removeAttribute('required');
+                    campoCompra.classList.add('d-none');
+                    inputCompra.removeAttribute('required');
+                }
+            });
+        });
+    </script>
+</body>
+</html>
