@@ -21,6 +21,7 @@ from sqlalchemy import (
     SmallInteger,
     String,
     Text,
+    Time,
 )
 from sqlalchemy.orm import relationship
 
@@ -43,6 +44,53 @@ class TipoEntrega(str, enum.Enum):
     recoger = "recoger"
     domicilio = "domicilio"
 
+
+from sqlalchemy import (
+    Boolean, Column, Date, DateTime, Enum, ForeignKey, Integer,
+    Numeric, SmallInteger, String, Text, Time,
+)
+class Empresa(Base):
+    __tablename__ = "empresa"
+
+    id = Column(SmallInteger, primary_key=True, default=1)
+    nombre_comercial = Column(String(100), nullable=False)
+    eslogan = Column(String(100), nullable=True)
+    ciudad = Column(String(80), nullable=True)
+    pais = Column(String(60), nullable=True)
+    telefono = Column(String(20), nullable=True)
+    correo = Column(String(150), nullable=True)
+    direccion = Column(String(255), nullable=True)
+    logo_url = Column(String(255), nullable=True)
+    moneda = Column(String(3), nullable=False, default="USD")
+
+
+class HorarioAtencion(Base):
+    __tablename__ = "horarios_atencion"
+
+    id = Column(SmallInteger, primary_key=True)
+    dia_semana = Column(SmallInteger, nullable=False, unique=True)
+    abre = Column(Time, nullable=True)
+    cierra = Column(Time, nullable=True)
+    cerrado = Column(Boolean, nullable=False, default=False)
+
+
+class MetodoPago(Base):
+    __tablename__ = "metodos_pago"
+
+    id = Column(SmallInteger, primary_key=True)
+    nombre = Column(String(50), nullable=False, unique=True)
+    activo = Column(Boolean, nullable=False, default=True)
+    requiere_comprobante = Column(Boolean, nullable=False, default=False)
+
+
+class UnidadMedida(Base):
+    __tablename__ = "unidades_medida"
+
+    id = Column(SmallInteger, primary_key=True)
+    codigo = Column(String(10), nullable=False, unique=True)
+    nombre = Column(String(40), nullable=False)
+    tipo = Column(String(10), nullable=False)
+    factor_a_base = Column(Numeric(14, 6), nullable=False)
 
 class Usuario(Base):
     __tablename__ = "usuarios"

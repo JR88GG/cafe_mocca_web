@@ -127,3 +127,44 @@ class InventarioProductoOut(BaseModel):
 
     class Config:
         from_attributes = True
+
+# ---------- Catálogos de apoyo ----------
+
+class EmpresaOut(BaseModel):
+    nombre_comercial: str
+    eslogan: str | None = None
+    ciudad: str | None = None
+    pais: str | None = None
+    telefono: str | None = None
+    correo: str | None = None
+    direccion: str | None = None
+    logo_url: str | None = None
+    moneda: str
+
+    class Config:
+        from_attributes = True
+
+
+class HorarioOut(BaseModel):
+    dias: str
+    horario: str
+
+
+class MetodoPagoOut(BaseModel):
+    id: int
+    nombre: str
+    requiere_comprobante: bool
+
+    class Config:
+        from_attributes = True
+
+
+class UnidadMedidaOut(BaseModel):
+    id: int
+    codigo: str
+    nombre: str
+    tipo: str
+    factor_a_base: Decimal
+
+    class Config:
+        from_attributes = True
