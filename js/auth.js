@@ -29,6 +29,9 @@ export async function loginUser(email, password) {
 
     const usuario = await apiFetch('/auth/me');
     sessionStorage.setItem(USER_KEY, JSON.stringify(usuario));
+    if (typeof Carrito !== "undefined") {
+        Carrito.limpiarSiCambiaDueno(usuario.id);
+    }
     return usuario;
 }
 
@@ -42,7 +45,7 @@ export async function registerUser({ nombre, email, password }) {
 export function logoutUser() {
     sessionStorage.removeItem(TOKEN_KEY);
     sessionStorage.removeItem(USER_KEY);
-    const base = window.location.pathname.includes('/admin/') ? '../' : '';
+    if (typeof Carrito !== "undefined") Carrito.cerrarSesion();
     window.location.replace(RUTA_LOGIN);
 }
 

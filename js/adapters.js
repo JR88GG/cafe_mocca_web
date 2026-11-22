@@ -25,3 +25,53 @@ function adaptarProducto(producto, mapaCategorias) {
         alergenos: producto.alergenos || ''
     };
 }
+const ESTADOS_PEDIDO = {
+    recibido: "Recibido",
+    en_preparacion: "En preparación",
+    listo: "Listo",
+    entregado: "Entregado",
+    cancelado: "Cancelado"
+};
+
+function adaptarPedido(pedido) {
+    const detalles = Array.isArray(pedido.detalles) ? pedido.detalles : [];
+
+    const resumenDetalles = detalles
+        .map((d) => {
+            const nombre = d.producto?.nombre || d.producto_nombre || d.nombre || "Producto";
+            return `${nombre} (x${d.cantidad})`;
+        })
+        .join(" + ");
+
+    const metodoPago =
+        typeof pedido.metodo_pago === "string"
+            ? pedido.metodo_pago
+            : pedido.metodo_pago?.nombre ||
+              pedido.metodo_pago_nombre ||
+              (pedido.metodo_pago_id ? `Método #${pedido.metodo_pago_id}` : "—");
+
+    let entrega = pedido.tipo_entrega_etiqueta || pedido.tipo_entrega || "—";
+    if (pedido.tipo_entrega === "domicilio") {
+        entrega = pedido.direccion_entrega
+            ? `Domicilio (${pedido.direccion_entrega})`
+            : "Domicilio";
+    } else if (pedido.tipo_entrega === "recoger") {
+        entrega = "Retiro en local";
+    }
+
+    return {
+        id: pedido.id,
+        codigo: pedido.codigo || `#MOC-${String(pedido.id).padStart(4, "0")}`,
+        fecha: pedido.fecha,
+        cliente_nombre: pedido.cliente_nombre || pedido.contacto_nombre || "Cliente",
+        cliente_telefono: pedido.cliente_telefono || pedido.contacto_telefono || "",
+        detalle_resumen: pedido.detalle_resumen || resumenDetalles || "Sin detalle",
+        tipo_entrega: entrega,
+        metodo_pago: metodoPago,
+        total: Number.parseFloat(pedido.total) || 0,
+        estado: ESTADOS_PEDIDO[pedido.estado] || pedido.estado || "Recibido",
+        estado_codigo: pedido.estado || "recibido",
+        notas: pedido.notas || "",
+        detalles
+    };
+}

@@ -160,9 +160,8 @@
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-
+    <script src="../js/carrito.js"></script>
     <script type="module">
-        const STORAGE_KEY = 'mocca_cart_v2';
         let subtotalGlobal = 0;
         const COSTO_ENVIO = 3.00;
 
@@ -192,13 +191,7 @@
 
         function cargarResumenCheckout() {
             const listaContainer = document.getElementById('checkout-items-list');
-            let carrito = [];
-            
-            try {
-                carrito = JSON.parse(localStorage.getItem(STORAGE_KEY));
-            } catch (e) {
-                carrito = [];
-            }
+            const carrito = Carrito.leer();
 
             if (!carrito || carrito.length === 0) {
                 listaContainer.innerHTML = '<div class="text-center text-muted small py-2">El carrito está vacío.</div>';
@@ -211,11 +204,8 @@
             subtotalGlobal = 0;
             let htmlContent = '';
             carrito.forEach(item => {
-                const totalItem = item.precio * item.cantidad;
-                subtotalGlobal += totalItem;
-                const imgRuta = item.imagen && item.imagen.trim() !== '' 
-                    ? item.imagen 
-                    : '../img/productos/barista-latte-art.webp';
+                const totalItem = Carrito.totalLinea(item);
+                const imgRuta = Carrito.resolverRuta(item.imagen_url);
 
                 htmlContent += `
                     <div class="d-flex justify-content-between align-items-center py-1 border-bottom mocca-u-e7992d">
