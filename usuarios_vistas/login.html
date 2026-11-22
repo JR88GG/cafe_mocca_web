@@ -171,7 +171,7 @@
     <script src="../js/api.js"></script>
     <!-- Script de Autenticación y UI -->
     <script type="module">
-        import { loginUser } from '../js/auth.js';
+        import { loginUser, registerUser, rutaInicioPorRol } from '../js/auth.js';
 
         const alertContainer = document.getElementById('auth-alert');
         const alertMsg = document.getElementById('auth-alert-message');
@@ -241,16 +241,16 @@
                 showAlert('La contraseña debe tener al menos 8 caracteres.');
                 return;
             }
-
+            const btn = document.getElementById('btn-reg-submit');
+            btn.disabled = true;
+            btn.textContent = 'Creando cuenta...';
             try {
                 await registerUser({ nombre, email, password });
                 showAlert('Cuenta creada. Iniciando sesión...');
                 const usuario = await loginUser(email, password);
                 window.location.href = rutaInicioPorRol(usuario);
             } catch (error) {
-                showAlert(error.message || 'No se pudo crear la cuenta.');
-                btn.disabled = false;
-                btn.textContent = 'Registrarme en Café Mocca';
+            showAlert(error.message || 'No se pudo crear la cuenta.');
             }
         });
     </script>

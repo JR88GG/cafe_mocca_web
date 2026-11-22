@@ -2,10 +2,6 @@
 const SESSION_TOKEN_KEY = 'token';
 const SESSION_USER_KEY = 'user';
 
-function rutaBase() {
-    return window.location.pathname.includes('/admin/') ? '../' : '';
-}
-
 function limpiarSesion() {
     sessionStorage.removeItem(SESSION_TOKEN_KEY);
     sessionStorage.removeItem(SESSION_USER_KEY);
@@ -13,7 +9,7 @@ function limpiarSesion() {
 
 function redirigirLogin() {
     if (window.location.pathname.endsWith('login.html')) return;
-    window.location.replace(`${rutaBase()}login.html`);
+    window.location.replace(RUTA_LOGIN);
 }
 
 function formatearDetalle(detail) {
