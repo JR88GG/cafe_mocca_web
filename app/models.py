@@ -94,7 +94,12 @@ class UnidadMedida(Base):
     nombre = Column(String(40), nullable=False)
     tipo = Column(String(10), nullable=False)
     factor_a_base = Column(Numeric(14, 6), nullable=False)
+class Configuracion(Base):
+    __tablename__ = "configuracion"
 
+    clave = Column(String(60), primary_key=True)
+    valor = Column(String(255), nullable=False)
+    descripcion = Column(String(255), nullable=True)
 class Usuario(Base):
     __tablename__ = "usuarios"
 

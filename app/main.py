@@ -12,7 +12,7 @@ from slowapi.errors import RateLimitExceeded
 
 from app.config import settings
 from app.database import Base, engine
-from app.routers import Producto, auth, categorias, catalogos, inventario
+from app.routers import Producto, auth, categorias, catalogos, inventario, pedidos
 from app.routers.auth import limiter
 
 # Crea las tablas en la base de datos si no existen todavía.
@@ -39,7 +39,7 @@ app.include_router(categorias.router)
 app.include_router(Producto.router)
 app.include_router(inventario.router)
 app.include_router(catalogos.router)
-
+app.include_router(pedidos.router)  
 
 @app.get("/", tags=["Estado"])
 def estado():

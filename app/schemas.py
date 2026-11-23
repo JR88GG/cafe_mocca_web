@@ -168,3 +168,101 @@ class UnidadMedidaOut(BaseModel):
 
     class Config:
         from_attributes = True
+
+# ---------- Pedidos ----------
+
+class PersonalizacionOpcionCreate(BaseModel):
+    opcion_id: int = Field(gt=0)
+
+
+class PersonalizacionCreate(BaseModel):
+    dedicatoria: str | None = Field(default=None, max_length=255)
+    notas: str | None = Field(default=None, max_length=1000)
+    fecha_entrega_deseada: datetime | None = None
+    opciones: list[PersonalizacionOpcionCreate] = Field(default_factory=list)
+
+
+class DetallePedidoCreate(BaseModel):
+    producto_id: int = Field(gt=0)
+    cantidad: int = Field(gt=0, le=50)
+    personalizacion: PersonalizacionCreate | None = None
+
+
+class PedidoCreate(BaseModel):
+    tipo_entrega: Literal["recoger", "domicilio"]
+    direccion_entrega: str | None = Field(default=None, max_length=255)
+    metodo_pago_id: int = Field(gt=0)
+    contacto_nombre: str = Field(min_length=2, max_length=100)
+    contacto_telefono: str = Field(min_length=6, max_length=20)
+    notas: str | None = Field(default=None, max_length=255)
+    fecha_entrega_programada: datetime | None = None
+    detalles: list[DetallePedidoCreate] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def validar_direccion(self):
+        if self.tipo_entrega == "domicilio" and not (self.direccion_entrega or "").strip():
+            raise ValueError("La entrega a domicilio requiere direccion_entrega")
+        return self
+
+
+class OpcionPersonalizacionOut(BaseModel):
+    id: int
+    tipo_opcion: str
+    nombre: str
+    recargo: Decimal
+
+    class Config:
+        from_attributes = True
+
+
+class PersonalizacionOpcionOut(BaseModel):
+    opcion_id: int
+    recargo_aplicado: Decimal
+    opcion: OpcionPersonalizacionOut | None = None
+
+    class Config:
+        from_attributes = True
+
+
+class PersonalizacionOut(BaseModel):
+    dedicatoria: str | None = None
+    notas: str | None = None
+    opciones: list[PersonalizacionOpcionOut] = Field(default_factory=list)
+
+    class Config:
+        from_attributes = True
+
+
+class DetallePedidoOut(BaseModel):
+    id: int
+    producto_id: int
+    cantidad: int
+    precio_aplicado: Decimal
+    recargo_personalizacion: Decimal
+    subtotal_linea: Decimal
+    producto: ProductoBasicoOut | None = None
+    personalizacion: PersonalizacionOut | None = None
+
+    class Config:
+        from_attributes = True
+
+
+class PedidoOut(BaseModel):
+    id: int
+    fecha: datetime
+    estado: str
+    tipo_entrega: str
+    direccion_entrega: str | None = None
+    fecha_entrega_programada: datetime | None = None
+    metodo_pago_id: int
+    metodo_pago: MetodoPagoOut | None = None
+    contacto_nombre: str
+    contacto_telefono: str
+    subtotal: Decimal
+    costo_envio: Decimal
+    total: Decimal
+    notas: str | None = None
+    detalles: list[DetallePedidoOut] = Field(default_factory=list)
+
+    class Config:
+        from_attributes = True
