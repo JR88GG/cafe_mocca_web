@@ -12,6 +12,7 @@ un token JWT válido de un usuario con rol admin.
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy import or_
 
 from app import models, schemas
 from app.database import get_db
@@ -50,6 +51,36 @@ def obtener_producto(producto_id: int, db: Session = Depends(get_db)):
     if not producto:
         raise HTTPException(status_code=404, detail="Producto no encontrado")
     return producto
+    
+@router.get(
+    "/{producto_id}/opciones",
+    response_model=list[schemas.OpcionPersonalizacionOut],
+)
+def listar_opciones_producto(producto_id: int, db: Session = Depends(get_db)):
+    """Opciones activas aplicables a un producto: globales + propias."""
+    existe = (
+        db.query(models.Producto.id)
+        .filter(models.Producto.id == producto_id)
+        .first()
+    )
+    if not existe:
+        raise HTTPException(status_code=404, detail="Producto no encontrado")
+
+    return (
+        db.query(models.OpcionPersonalizacion)
+        .filter(
+            models.OpcionPersonalizacion.activa.is_(True),
+            or_(
+                models.OpcionPersonalizacion.producto_id.is_(None),
+                models.OpcionPersonalizacion.producto_id == producto_id,
+            ),
+        )
+        .order_by(
+            models.OpcionPersonalizacion.tipo_opcion,
+            models.OpcionPersonalizacion.recargo,
+        )
+        .all()
+    )
 
 @router.post("/", response_model=schemas.ProductoOut, status_code=status.HTTP_201_CREATED)
 def crear_producto(

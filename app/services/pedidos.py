@@ -170,14 +170,14 @@ def crear_pedido(
             opciones_elegidas = []
 
             if pers_data and pers_data.opciones:
-                ids = [o.opcion_id for o in pers_data.opciones]
+                ids = list(dict.fromkeys(o.opcion_id for o in pers_data.opciones))
                 encontradas = (
                     db.query(models.OpcionPersonalizacion)
                     .filter(models.OpcionPersonalizacion.id.in_(ids))
                     .all()
                 )
                 por_id = {o.id: o for o in encontradas}
-                tipos_usados = set()
+                tipos_exclusivos_usados = set()
 
                 for opcion_id in ids:
                     opcion = por_id.get(opcion_id)
@@ -191,12 +191,20 @@ def crear_pedido(
                             status_code=status.HTTP_400_BAD_REQUEST,
                             detail="La opción no aplica a este producto",
                         )
-                    if opcion.tipo_opcion in tipos_usados:
-                        raise HTTPException(
-                            status_code=status.HTTP_400_BAD_REQUEST,
-                            detail="Solo se permite una opción por tipo",
-                        )
-                    tipos_usados.add(opcion.tipo_opcion)
+                    es_extra = (
+                        opcion.tipo_opcion
+                        == models.TipoOpcionPersonalizacion.extra
+                    )
+                    if not es_extra:
+                        if opcion.tipo_opcion in tipos_exclusivos_usados:
+                            raise HTTPException(
+                                status_code=status.HTTP_400_BAD_REQUEST,
+                                detail=(
+                                    "Solo se permite una opción de tipo "
+                                    f"'{opcion.tipo_opcion.value}' por línea"
+                                ),
+                            )
+                        tipos_exclusivos_usados.add(opcion.tipo_opcion)
                     recargo += opcion.recargo
                     opciones_elegidas.append((opcion, opcion.recargo))
 

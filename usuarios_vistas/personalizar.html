@@ -49,9 +49,9 @@
 
   <main class="container py-4">
     <div class="mb-4">
-      <span class="mocca-badge mocca-badge-cereza mb-2">Anticipación mínima: 24 horas</span>
+       <span id="pers-anticipacion" class="mocca-badge mocca-badge-cereza mb-2">Anticipación mínima: 24 horas</span>
       <h1 class="h2 mb-1">Personalizar Pedido de Pastel</h1>
-      <p class="texto-suave mb-0">Configura el tamaño, relleno, extras y dedicatoria para tu evento.</p>
+     <p class="texto-suave mb-0">Configura el tamaño, relleno, extras y dedicatoria para <span id="pers-producto-nombre" class="fw-semibold">tu evento</span>.</p>
     </div>
 
     <form id="form-personalizar" class="row g-4" novalidate>
@@ -60,44 +60,23 @@
         <div class="mocca-card p-3 p-md-4">
           <h2 class="h5 mb-3">1. Selección de Tamaño y Relleno</h2>
 
-          <div class="mb-3">
+           <div class="mb-3">
             <label for="pers-tamano" class="form-label fw-semibold">Tamaño del pastel</label>
             <select id="pers-tamano" class="form-select" required>
-              <option value="Mediano (12 porciones)" data-recargo="0">Mediano - 12 porciones (Precio base)</option>
-              <option value="Grande (20 porciones)" data-recargo="8.00">Grande - 20 porciones (+$8.00)</option>
-              <option value="Evento Especial (30 porciones)" data-recargo="15.00">Evento Especial - 30 porciones (+$15.00)</option>
+              <option value="">Cargando tamaños...</option>
             </select>
           </div>
 
-          <div class="mb-4">
+           <div class="mb-4">
             <label for="pers-relleno" class="form-label fw-semibold">Sabor y relleno interior</label>
             <select id="pers-relleno" class="form-select" required>
-              <option value="Dulce de leche tradicional" data-recargo="0">Dulce de leche tradicional (Incluido)</option>
-              <option value="Nutella con fresas frescas" data-recargo="3.50">Nutella con fresas frescas (+$3.50)</option>
-              <option value="Crema de pistacho y frutos rojos" data-recargo="4.50">Crema de pistacho y frutos rojos (+$4.50)</option>
+              <option value="">Cargando rellenos...</option>
             </select>
           </div>
 
-          <h2 class="h5 mb-3">2. Extras Decorativos</h2>
-          <div class="row g-2 mb-4">
-            <div class="col-12 col-md-6">
-              <div class="form-check mocca-option-card">
-                <div>
-                  <input class="form-check-input me-2" type="checkbox" id="pers-extra-fresas" data-recargo="3.00">
-                  <label class="form-check-label fw-medium" for="pers-extra-fresas">Corona extra de fresas con chocolate</label>
-                </div>
-                <span class="mocca-badge mocca-badge-aviso">+$3.00</span>
-              </div>
-            </div>
-            <div class="col-12 col-md-6">
-              <div class="form-check mocca-option-card">
-                <div>
-                  <input class="form-check-input me-2" type="checkbox" id="pers-extra-macarons" data-recargo="4.00">
-                  <label class="form-check-label fw-medium" for="pers-extra-macarons">Topper de 4 Macarons franceses</label>
-                </div>
-                <span class="mocca-badge mocca-badge-aviso">+$4.00</span>
-              </div>
-            </div>
+           <h2 class="h5 mb-3">2. Extras Decorativos</h2>
+          <div id="pers-extras-container" class="row g-2 mb-4">
+            <p class="small texto-suave mb-0">Cargando extras...</p>
           </div>
 
           <h2 class="h5 mb-3">3. Dedicatoria y Fecha Programada</h2>
@@ -126,12 +105,12 @@
       <div class="col-12 col-lg-4">
         <aside class="mocca-card p-3 p-md-4" aria-label="Resumen de precio estimado">
           <div class="mocca-card-img-wrapper rounded-3 mb-3">
-            <img src="../img/productos/pasteleria-encargo-frutas.webp" alt="Vista previa de pastel personalizado Café Mocca" class="mocca-card-img" width="400" height="300" loading="lazy">
+             <img id="pers-producto-img" src="../img/productos/pasteleria-encargo-frutas.webp" alt="Vista previa de pastel personalizado Café Mocca" class="mocca-card-img" width="400" height="300" loading="lazy">
           </div>
           <h2 class="h5 mb-3">Resumen Estimado</h2>
 
           <div class="d-flex justify-content-between mb-2">
-            <span class="texto-suave">Precio base (Ejemplo):</span>
+             <span class="texto-suave">Precio base:</span>
             <strong id="pers-precio-base">$27.99</strong>
           </div>
           <div class="d-flex justify-content-between mb-3 pb-3 border-bottom">

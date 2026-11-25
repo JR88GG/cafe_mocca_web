@@ -414,16 +414,26 @@ const MoccaUI = {
 
     const selectTamano = document.getElementById("pers-tamano");
     const selectRelleno = document.getElementById("pers-relleno");
-    const checkExtraFresas = document.getElementById("pers-extra-fresas");
-    const checkExtraMacarons = document.getElementById("pers-extra-macarons");
+    const contenedorExtras = document.getElementById("pers-extras-container");
     const inputFecha = document.getElementById("pers-fecha");
     const inputDedicatoria = document.getElementById("pers-dedicatoria");
     const inputNotas = document.getElementById("pers-notas");
     const spanBase = document.getElementById("pers-precio-base");
     const spanRecargos = document.getElementById("pers-precio-recargos");
     const spanTotal = document.getElementById("pers-precio-total");
+    const spanNombre = document.getElementById("pers-producto-nombre");
+    const imgProducto = document.getElementById("pers-producto-img");
+    const badgeAnticipacion = document.getElementById("pers-anticipacion");
+    const btnEnviar = form.querySelector('button[type="submit"]');
 
-    // Bloquear fechas menores a 24 horas hacia adelante
+    const mostrarErrorCarga = (mensaje) => {
+      const alerta = document.createElement("div");
+      alerta.className = "alert alert-danger";
+      alerta.setAttribute("role", "alert");
+      alerta.textContent = mensaje;
+      form.parentElement.insertBefore(alerta, form);
+    };
+
     const manana = new Date(Date.now() + 24 * 60 * 60 * 1000);
     const yyyy = manana.getFullYear();
     const mm = String(manana.getMonth() + 1).padStart(2, "0");
@@ -432,62 +442,185 @@ const MoccaUI = {
     inputFecha.min = minDateStr;
     inputFecha.value = minDateStr;
 
-    let productoBase = {
-      id: 6,
-      nombre: "Pastel de Chocolate & Oreo Personalizable (Ejemplo)",
-      precio_base: "27.99",
-      imagen_url: "img/productos/pasteleria-encargo-frutas.webp"
-    };
+    const params = new URLSearchParams(window.location.search);
+    const idParam = Number.parseInt(params.get("id") || "", 10);
 
+    let producto = null;
+    let opcionesPorTipo = { tamano: [], relleno: [], sabor: [], extra: [] };
+
+    btnEnviar.disabled = true;
     try {
       const productos = await this.cargarProductos();
-      const encontrado = productos.find((p) => p.es_personalizable);
-      if (encontrado) productoBase = encontrado;
-    } catch {
-      // Usa el fallback local
+      producto =
+        productos.find((p) => p.id === idParam && p.es_personalizable) ||
+        productos.find((p) => p.es_personalizable);
+
+      if (!producto) {
+        mostrarErrorCarga("No hay productos personalizables disponibles en este momento.");
+        return;
+      }
+
+      const opciones = await this.cargarDatos(`/productos/${producto.id}/opciones`);
+      opcionesPorTipo = opciones.reduce(
+        (acc, opcion) => {
+          const lista = acc[opcion.tipo_opcion] || (acc[opcion.tipo_opcion] = []);
+          lista.push(opcion);
+          return acc;
+        },
+        { tamano: [], relleno: [], sabor: [], extra: [] }
+      );
+    } catch (error) {
+      mostrarErrorCarga(error.message || "No se pudieron cargar las opciones de personalización.");
+      return;
+    }
+    btnEnviar.disabled = false;
+
+    const precioBase = Number.parseFloat(producto.precio_base) || 0;
+    const horas = Math.max(Number.parseInt(producto.horas_anticipacion, 10) || 0, 24);
+
+    if (spanNombre) spanNombre.textContent = producto.nombre;
+    if (badgeAnticipacion) badgeAnticipacion.textContent = `Anticipación mínima: ${horas} horas`;
+    if (imgProducto) {
+      imgProducto.src = this.resolverRuta(producto.imagen_url);
+      imgProducto.alt = `Vista previa de ${producto.nombre}`;
     }
 
-    const precioBaseNum = Number.parseFloat(productoBase.precio_base) || 27.99;
-
-    const recalcularTotal = () => {
-      const recargoTamano = Number.parseFloat(selectTamano.selectedOptions[0].dataset.recargo || "0");
-      const recargoRelleno = Number.parseFloat(selectRelleno.selectedOptions[0].dataset.recargo || "0");
-      const recargoFresas = checkExtraFresas.checked ? Number.parseFloat(checkExtraFresas.dataset.recargo || "0") : 0;
-      const recargoMacarons = checkExtraMacarons.checked ? Number.parseFloat(checkExtraMacarons.dataset.recargo || "0") : 0;
-
-      const sumaRecargos = recargoTamano + recargoRelleno + recargoFresas + recargoMacarons;
-      const totalEstimado = precioBaseNum + sumaRecargos;
-
-      spanBase.textContent = this.formatearMoneda(precioBaseNum);
-      spanRecargos.textContent = `+${this.formatearMoneda(sumaRecargos)}`;
-      spanTotal.textContent = this.formatearMoneda(totalEstimado);
-      return totalEstimado;
+    const llenarSelect = (select, lista, textoVacio) => {
+      select.replaceChildren();
+      if (lista.length === 0) {
+        const opcion = document.createElement("option");
+        opcion.value = "";
+        opcion.textContent = textoVacio;
+        select.appendChild(opcion);
+        select.disabled = true;
+        return;
+      }
+      lista.forEach((item) => {
+        const opcion = document.createElement("option");
+        opcion.value = String(item.id);
+        opcion.dataset.recargo = String(item.recargo);
+        opcion.dataset.nombre = item.nombre;
+        const recargo = Number.parseFloat(item.recargo) || 0;
+        opcion.textContent =
+          recargo > 0
+            ? `${item.nombre} (+${this.formatearMoneda(recargo)})`
+            : `${item.nombre} (incluido)`;
+        select.appendChild(opcion);
+      });
+      select.disabled = false;
     };
 
-    selectTamano.addEventListener("change", recalcularTotal);
-    selectRelleno.addEventListener("change", recalcularTotal);
-    checkExtraFresas.addEventListener("change", recalcularTotal);
-    checkExtraMacarons.addEventListener("change", recalcularTotal);
+    llenarSelect(selectTamano, opcionesPorTipo.tamano, "Sin tamaños disponibles");
+    llenarSelect(selectRelleno, opcionesPorTipo.relleno, "Sin rellenos disponibles");
+
+    contenedorExtras.replaceChildren();
+    if (opcionesPorTipo.extra.length === 0) {
+      const aviso = document.createElement("p");
+      aviso.className = "small texto-suave mb-0";
+      aviso.textContent = "Este producto no tiene extras disponibles.";
+      contenedorExtras.appendChild(aviso);
+    }
+    opcionesPorTipo.extra.forEach((item) => {
+      const col = document.createElement("div");
+      col.className = "col-12 col-md-6";
+
+      const card = document.createElement("div");
+      card.className = "form-check mocca-option-card";
+
+      const interior = document.createElement("div");
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.className = "form-check-input me-2";
+      input.id = `pers-extra-${item.id}`;
+      input.value = String(item.id);
+      input.dataset.recargo = String(item.recargo);
+      input.dataset.nombre = item.nombre;
+
+      const label = document.createElement("label");
+      label.className = "form-check-label fw-medium";
+      label.setAttribute("for", input.id);
+      label.textContent = item.nombre;
+
+      interior.append(input, label);
+
+      const badge = document.createElement("span");
+      badge.className = "mocca-badge mocca-badge-aviso";
+      badge.textContent = `+${this.formatearMoneda(item.recargo)}`;
+
+      card.append(interior, badge);
+      col.appendChild(card);
+      contenedorExtras.appendChild(col);
+    });
+
+    const extrasMarcados = () =>
+      Array.from(contenedorExtras.querySelectorAll('input[type="checkbox"]:checked'));
+
+    const recargoDeSelect = (select) => {
+      if (select.disabled) return 0;
+      const opcion = select.selectedOptions[0];
+      return opcion ? Number.parseFloat(opcion.dataset.recargo || "0") || 0 : 0;
+    };
+
+    const recalcularTotal = () => {
+      const sumaRecargos =
+        recargoDeSelect(selectTamano) +
+        recargoDeSelect(selectRelleno) +
+        extrasMarcados().reduce(
+          (total, input) => total + (Number.parseFloat(input.dataset.recargo || "0") || 0),
+          0
+        );
+      spanBase.textContent = this.formatearMoneda(precioBase);
+      spanRecargos.textContent = `+${this.formatearMoneda(sumaRecargos)}`;
+      spanTotal.textContent = this.formatearMoneda(precioBase + sumaRecargos);
+      return precioBase + sumaRecargos;
+    };
+
+    [selectTamano, selectRelleno].forEach((select) =>
+      select.addEventListener("change", recalcularTotal)
+    );
+    contenedorExtras.addEventListener("change", recalcularTotal);
     recalcularTotal();
 
     form.addEventListener("submit", (e) => {
       e.preventDefault();
-      if (inputFecha.value < minDateStr) {
+
+      if (!inputFecha.value || inputFecha.value < minDateStr) {
         inputFecha.classList.add("is-invalid");
         return;
       }
       inputFecha.classList.remove("is-invalid");
 
-      const totalEstimado = recalcularTotal();
-      const detallePers = {
-        tamano: selectTamano.value,
-        sabor_relleno: selectRelleno.value,
-        mensaje: inputDedicatoria.value.trim(),
-        fecha_entrega_deseada: inputFecha.value,
-        notas: inputNotas.value.trim()
+      const opcionesElegidas = [];
+      const agregarOpcion = (id) => {
+        if (id && !opcionesElegidas.some((o) => o.opcion_id === id)) {
+          opcionesElegidas.push({ opcion_id: id });
+        }
       };
 
-      this.agregarAlCarrito(productoBase, 1, detallePers, totalEstimado);
+      if (!selectTamano.disabled && selectTamano.value) {
+        agregarOpcion(Number(selectTamano.value));
+      }
+      if (!selectRelleno.disabled && selectRelleno.value) {
+        agregarOpcion(Number(selectRelleno.value));
+      }
+      extrasMarcados().forEach((input) => agregarOpcion(Number(input.value)));
+
+      const nombresExtras = extrasMarcados()
+        .map((input) => input.dataset.nombre)
+        .filter(Boolean);
+
+      const totalEstimado = recalcularTotal();
+      const personalizacion = {
+        tamano: selectTamano.selectedOptions[0]?.dataset.nombre || "",
+        sabor_relleno: selectRelleno.selectedOptions[0]?.dataset.nombre || "",
+        extras: nombresExtras.join(", "),
+        mensaje: inputDedicatoria.value.trim(),
+        notas: inputNotas.value.trim(),
+        fecha_entrega_deseada: inputFecha.value,
+        opciones: opcionesElegidas
+      };
+
+      this.agregarAlCarrito(producto, 1, personalizacion, totalEstimado);
     });
   },
 
