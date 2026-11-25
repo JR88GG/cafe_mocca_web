@@ -85,7 +85,10 @@
   padding: 20px;
   height: 100%;
 }
-
+/* Tarjeta usada como panel/filtros: no debe heredar el height:100% de las KPI */
+.mocca-panel-card {
+  height: auto;
+}
 .mocca-kpi-value {
   font-family: "Montserrat", sans-serif;
   font-weight: 700;

@@ -12,6 +12,7 @@ un token JWT válido de un usuario con rol admin.
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy import or_
 
 from app import models, schemas
 from app.database import get_db
@@ -21,10 +22,63 @@ router = APIRouter(prefix="/productos", tags=["Productos"])
 
 
 @router.get("/", response_model=list[schemas.ProductoOut])
-def listar_productos(db: Session = Depends(get_db)):
-    return (
+def listar_productos(
+    buscar: str | None = None,
+    categoria_id: int | None = None,
+    db: Session = Depends(get_db),
+):
+    consulta = db.query(models.Producto).filter(models.Producto.activo.is_(True))
+
+    if buscar:
+        patron = f"%{buscar.strip()}%"
+        consulta = consulta.filter(
+            models.Producto.nombre.ilike(patron)
+            | models.Producto.descripcion.ilike(patron)
+        )
+    if categoria_id is not None:
+        consulta = consulta.filter(models.Producto.categoria_id == categoria_id)
+
+    return consulta.order_by(models.Producto.nombre).all()
+
+
+@router.get("/{producto_id}", response_model=schemas.ProductoOut)
+def obtener_producto(producto_id: int, db: Session = Depends(get_db)):
+    producto = (
         db.query(models.Producto)
-        .filter(models.Producto.activo.is_(True))
+        .filter(models.Producto.id == producto_id)
+        .first()
+    )
+    if not producto:
+        raise HTTPException(status_code=404, detail="Producto no encontrado")
+    return producto
+    
+@router.get(
+    "/{producto_id}/opciones",
+    response_model=list[schemas.OpcionPersonalizacionOut],
+)
+def listar_opciones_producto(producto_id: int, db: Session = Depends(get_db)):
+    """Opciones activas aplicables a un producto: globales + propias."""
+    existe = (
+        db.query(models.Producto.id)
+        .filter(models.Producto.id == producto_id)
+        .first()
+    )
+    if not existe:
+        raise HTTPException(status_code=404, detail="Producto no encontrado")
+
+    return (
+        db.query(models.OpcionPersonalizacion)
+        .filter(
+            models.OpcionPersonalizacion.activa.is_(True),
+            or_(
+                models.OpcionPersonalizacion.producto_id.is_(None),
+                models.OpcionPersonalizacion.producto_id == producto_id,
+            ),
+        )
+        .order_by(
+            models.OpcionPersonalizacion.tipo_opcion,
+            models.OpcionPersonalizacion.recargo,
+        )
         .all()
     )
 

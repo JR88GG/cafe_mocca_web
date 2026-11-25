@@ -1,67 +1,54 @@
 // js/api.js
+const SESSION_TOKEN_KEY = 'token';
+const SESSION_USER_KEY = 'user';
 
-/**
- * Wrapper centralizado de fetch con inyección de JWT y manejo de errores HTTP
- */
+function limpiarSesion() {
+    sessionStorage.removeItem(SESSION_TOKEN_KEY);
+    sessionStorage.removeItem(SESSION_USER_KEY);
+}
+
+function redirigirLogin() {
+    if (window.location.pathname.endsWith('login.html')) return;
+    window.location.replace(RUTA_LOGIN);
+}
+
+function formatearDetalle(detail) {
+    if (Array.isArray(detail)) {
+        return detail.map((d) => d.msg || JSON.stringify(d)).join(' · ');
+    }
+    return detail || '';
+}
+
 async function apiFetch(endpoint, options = {}) {
-    const url = `${API_BASE_URL}${endpoint}`;
-    
-    // El token JWT se almacena exclusivamente en sessionStorage
-    const token = sessionStorage.getItem('token');
-    
-    const headers = {
-        'Content-Type': 'application/json',
-        ...(options.headers || {})
-    };
-
-    if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
+    const headers = { ...(options.headers || {}) };
+    if (options.body && !headers['Content-Type']) {
+        headers['Content-Type'] = 'application/json';
     }
 
-    const config = {
-        ...options,
-        headers
-    };
+    const token = sessionStorage.getItem(SESSION_TOKEN_KEY);
+    if (token) headers['Authorization'] = `Bearer ${token}`;
 
-    try {
-        const response = await fetch(url, config);
+    const response = await fetch(`${API_BASE_URL}${endpoint}`, { ...options, headers });
 
-        if (!response.ok) {
-            const errorData = await response.json().catch(() => ({}));
-            
-            // 401 y 403: Limpiar sesión y redirigir a login
-            if (response.status === 401 || response.status === 403) {
-                sessionStorage.removeItem('token');
-                sessionStorage.removeItem('user');
-                window.location.href = '/login.html';
-                throw new Error('Sesión expirada o no autorizada.');
-            }
-            
-            // 409 Conflict
-            if (response.status === 409) {
-                throw new Error(errorData.detail || 'Conflicto en el registro de datos.');
-            }
-            
-            // 422 Unprocessable Entity
-            if (response.status === 422) {
-                throw new Error(errorData.detail || 'Error de validación en los datos enviados.');
-            }
-
-            // 429 Too Many Requests
-            if (response.status === 429) {
-                throw new Error('Demasiadas solicitudes. Por favor, intente más tarde.');
-            }
-
-            throw new Error(errorData.detail || `Error en el servidor: ${response.status}`);
-        }
-
-        if (response.status === 204) {
-            return null;
-        }
-
-        return await response.json();
-    } catch (error) {
-        console.error('Error en apiFetch:', error);
+    if (response.status === 401) {
+        limpiarSesion();
+        redirigirLogin();
+        const error = new Error('Tu sesión expiró. Vuelve a iniciar sesión.');
+        error.status = 401;
         throw error;
     }
+
+    if (response.status === 204) return null;
+
+    if (!response.ok) {
+        const cuerpo = await response.json().catch(() => ({}));
+        let mensaje = formatearDetalle(cuerpo.detail);
+        if (response.status === 403) mensaje = mensaje || 'No tienes permisos para esta acción.';
+        if (response.status === 429) mensaje = 'Demasiadas solicitudes. Espera un minuto.';
+        const error = new Error(mensaje || `Error HTTP ${response.status}`);
+        error.status = response.status;
+        throw error;
+    }
+
+    return await response.json();
 }

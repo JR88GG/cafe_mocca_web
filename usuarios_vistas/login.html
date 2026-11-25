@@ -14,9 +14,9 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@600;700&display=swap" rel="stylesheet">
 
     <!-- Hojas de estilo obligatorias del proyecto -->
-    <link rel="stylesheet" href="css/tokens.css">
-    <link rel="stylesheet" href="css/base.css">
-    <link rel="stylesheet" href="css/components.css">
+    <link rel="stylesheet" href="../css/tokens.css">
+    <link rel="stylesheet" href="../css/base.css">
+    <link rel="stylesheet" href="../css/components.css">
 
     </head>
 <body class="d-flex flex-column min-vh-100">
@@ -25,7 +25,7 @@
     <header class="mocca-navbar sticky-top navbar navbar-expand-lg bg-white border-bottom shadow-sm py-2 py-md-3">
         <div class="container">
             <a class="navbar-brand font-title fw-bold fs-5 d-flex align-items-center gap-2 mocca-u-b0166e" href="catalogo.html">
-                <img class="mocca-u-48e076" src="img/logo/logo-cafe-mocca.webp" alt="Café Mocca Logo" width="35" height="35" loading="lazy">
+                <img class="mocca-u-48e076" src="../img/logo/logo-cafe-mocca.webp" alt="Café Mocca Logo" width="35" height="35" loading="lazy">
                 <span>Café Mocca</span>
             </a>
             <div class="ms-auto">
@@ -46,7 +46,7 @@
                         
                         <!-- Columna Izquierda: Banner Visual con Resguardo de Imagen -->
                         <div class="col-md-5 position-relative d-none d-md-flex flex-column justify-content-between p-5 text-white mocca-u-e0829d">
-                            <img src="img/productos/barista-latte-art.webp" 
+                            <img src="../img/productos/barista-latte-art.webp" 
                                  onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1509440159596-0249088772ff?q=80&w=800&auto=format&fit=crop';" 
                                  alt="Especialidades y café artesanal en Café Mocca" 
                                  width="600" 
@@ -167,10 +167,12 @@
 
     <!-- Bootstrap 5.3 Bundle JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-
+    <script src="../js/config.js"></script>
+    <script src="../js/api.js"></script>
+    <script src="../js/carrito.js"></script>
     <!-- Script de Autenticación y UI -->
     <script type="module">
-        import { loginUser } from './js/auth.js';
+        import { loginUser, registerUser, rutaInicioPorRol } from '../js/auth.js';
 
         const alertContainer = document.getElementById('auth-alert');
         const alertMsg = document.getElementById('auth-alert-message');
@@ -218,14 +220,9 @@
             btn.disabled = true;
             btn.textContent = 'Verificando...';
 
-            try {
-                const success = await loginUser(email, password);
-                if (success) {
-                    window.location.href = 'catalogo.html';
-                } else {
-                    btn.disabled = false;
-                    btn.textContent = 'Ingresar a mi Cuenta';
-                }
+             try {
+                const usuario = await loginUser(email, password);
+                window.location.href = rutaInicioPorRol(usuario);
             } catch (error) {
                 showAlert(error.message || 'Credenciales incorrectas.');
                 btn.disabled = false;
@@ -241,30 +238,20 @@
             const email = document.getElementById('reg-email').value.trim();
             const password = document.getElementById('reg-password').value.trim();
 
-            if (!nombre || !email || !password) {
-                showAlert('Por favor completa todos los campos requeridos.');
+            if (password.length < 8) {
+                showAlert('La contraseña debe tener al menos 8 caracteres.');
                 return;
             }
-
             const btn = document.getElementById('btn-reg-submit');
             btn.disabled = true;
-            btn.textContent = 'Procesando...';
-
+            btn.textContent = 'Creando cuenta...';
             try {
-                if (typeof register === 'function') {
-                    await register({ nombre, email, password });
-                }
-                window.location.href = 'catalogo.html';
+                await registerUser({ nombre, email, password });
+                showAlert('Cuenta creada. Iniciando sesión...');
+                const usuario = await loginUser(email, password);
+                window.location.href = rutaInicioPorRol(usuario);
             } catch (error) {
-                if (error.status === 422) {
-                    showAlert('Los datos ingresados no cumplen con el formato requerido.');
-                } else if (error.status === 429) {
-                    showAlert('Demasiadas solicitudes. Por favor espera unos minutos.');
-                } else {
-                    showAlert(error.message || 'Error al procesar el registro.');
-                }
-                btn.disabled = false;
-                btn.textContent = 'Registrarme en Café Mocca';
+            showAlert(error.message || 'No se pudo crear la cuenta.');
             }
         });
     </script>

@@ -16,9 +16,9 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@600;700&display=swap" rel="stylesheet">
 
     <!-- Hojas de estilo del proyecto -->
-    <link rel="stylesheet" href="css/tokens.css">
-    <link rel="stylesheet" href="css/base.css">
-    <link rel="stylesheet" href="css/components.css">
+    <link rel="stylesheet" href="../css/tokens.css">
+    <link rel="stylesheet" href="../css/base.css">
+    <link rel="stylesheet" href="../css/components.css">
 
     </head>
 <body class="d-flex flex-column min-vh-100">
@@ -27,7 +27,7 @@
     <header class="sticky-top bg-white border-bottom shadow-sm py-2">
         <nav class="navbar navbar-expand-lg container">
             <a class="navbar-brand font-title fw-bold fs-5 d-flex align-items-center gap-2 mocca-u-b0166e" href="catalogo.html">
-                <img class="mocca-u-48e076" src="img/logo/logo-cafe-mocca.webp" alt="Café Mocca Logo" width="35" height="35" loading="lazy">
+                <img class="mocca-u-48e076" src="../img/logo/logo-cafe-mocca.webp" alt="Café Mocca Logo" width="35" height="35" loading="lazy">
                 <span>Café Mocca</span>
             </a>
 
@@ -81,11 +81,11 @@
                         </div>
                         <div class="d-flex justify-content-between small text-muted">
                             <span>Envío estimado</span>
-                            <span id="cart-envio">$3.00</span>
+                            <span id="cart-envio">-</span>
                         </div>
                         <div class="d-flex justify-content-between font-title fw-bold fs-5 pt-2 border-top mocca-u-b0166e">
                             <span>Total</span>
-                            <span id="cart-total">$3.00</span>
+                            <span id="cart-total">$0.00</span>
                         </div>
                     </div>
 
@@ -112,113 +112,112 @@
     <!-- Bootstrap 5.3 Bundle JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 
-    <!-- Script de Gestión del Carrito Sincronizado -->
-    <script type="module">
-        const STORAGE_KEY = 'mocca_cart_v2';
+    <!-- Script personalizado para manejar el carrito -->
+     <script src="../js/config.js"></script>
+     <script src="../js/api.js"></script>
+     <script src="../js/carrito.js"></script>
+     <script src="../js/carrito.js"></script>
+<script>
+    function esc(valor) {
+        return String(valor ?? "").replace(/[&<>"']/g, (c) => ({
+            "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+        }[c]));
+    }
+    let costoEnvioDomicilio = null;
 
-        let carritoVacidoManualmente = false;
+    async function cargarCostoEnvio() {
+        try {
+            const datos = await apiFetch('/configuracion/costo-envio');
+            const valor = Number(datos.costo_envio_domicilio);
+            costoEnvioDomicilio = Number.isFinite(valor) ? valor : null;
+        } catch {
+            costoEnvioDomicilio = null;
+        }
+    }
 
-        function renderCart() {
-            const container = document.getElementById('cart-items-list');
-            let carrito = [];
-            
-            try {
-                carrito = JSON.parse(localStorage.getItem(STORAGE_KEY));
-            } catch (e) {
-                carrito = null;
-            }
+    function renderCart() {
+        const contenedor = document.getElementById('cart-items-list');
+        const boton = document.getElementById('btn-proceed-checkout');
+        const items = Carrito.leer();
 
-            if ((!carrito || carrito.length === 0) && !carritoVacidoManualmente && localStorage.getItem(STORAGE_KEY) === null) {
-                carrito = [
-                    { nombre: 'Café Latte Artesanal', precio: 3.50, cantidad: 2, imagen: 'img/productos/barista-latte-art.webp' },
-                    { nombre: 'Quiche Artesanal', precio: 2.75, cantidad: 1, imagen: 'img/productos/quiche-artesanal.webp' }
-                ];
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(carrito));
-            } else if (!carrito) {
-                carrito = [];
-            }
-
-            if (carrito.length === 0) {
-                container.innerHTML = `
-                    <div class="text-center py-5 text-muted">
-                        <p class="fs-5 mb-2">🛒 Tu carrito está vacío</p>
-                        <a href="catalogo.html" class="btn btn-mocca-secondary btn-sm px-4">Explorar Menú</a>
-                    </div>
-                `;
-                document.getElementById('cart-subtotal').textContent = '$0.00';
-                document.getElementById('cart-total').textContent = '$0.00';
-                document.getElementById('btn-proceed-checkout').classList.add('disabled');
-                return;
-            }
-
-            let subtotal = 0;
-            let html = '';
-
-            carrito.forEach((item, index) => {
-                const itemTotal = item.precio * item.cantidad;
-                subtotal += itemTotal;
-                
-                const imgRuta = item.imagen && item.imagen.trim() !== '' 
-                    ? item.imagen 
-                    : 'img/productos/barista-latte-art.webp';
-
-                html += `
-                    <div class="d-flex justify-content-between align-items-center border-bottom pb-3">
-                        <div class="d-flex align-items-center gap-3">
-                            <img src="${imgRuta}" alt="${item.nombre}" width="60" height="60" class="rounded-3 shadow-sm mocca-u-072bce" loading="lazy">
-                            <div>
-                                <h6 class="mb-1 fw-semibold mocca-u-0ed0a1">${item.nombre}</h6>
-                                <small class="text-muted">$${item.precio.toFixed(2)} c/u</small>
-                            </div>
-                        </div>
-                        <div class="d-flex align-items-center gap-3">
-                            <div class="input-group input-group-sm mocca-u-e3d221">
-                                <button class="btn btn-outline-secondary px-2" type="button" onclick="window.updateQuantity(${index}, -1)">-</button>
-                                <input type="text" class="form-control text-center bg-white" value="${item.cantidad}" readonly>
-                                <button class="btn btn-outline-secondary px-2" type="button" onclick="window.updateQuantity(${index}, 1)">+</button>
-                            </div>
-                            <span class="fw-semibold text-end mocca-u-574f25">$${itemTotal.toFixed(2)}</span>
-                            <button class="btn btn-link text-danger p-0 ms-2" onclick="window.removeItem(${index})" title="Eliminar">🗑️</button>
-                        </div>
-                    </div>
-                `;
-            });
-
-            container.innerHTML = html;
-            const envio = 3.00;
-            const total = subtotal + envio;
-
-            document.getElementById('cart-subtotal').textContent = `$${subtotal.toFixed(2)}`;
-            document.getElementById('cart-total').textContent = `$${total.toFixed(2)}`;
-            document.getElementById('btn-proceed-checkout').classList.remove('disabled');
+        if (items.length === 0) {
+            contenedor.innerHTML = `
+                <div class="text-center py-5 text-muted">
+                    <p class="fs-5 mb-2">🛒 Tu carrito está vacío</p>
+                    <a href="catalogo.html" class="btn btn-mocca-secondary btn-sm px-4">Explorar Menú</a>
+                </div>`;
+            document.getElementById('cart-subtotal').textContent = '$0.00';
+            document.getElementById('cart-envio').textContent = '-';
+            document.getElementById('cart-total').textContent = '$0.00';
+            boton.classList.add('disabled');
+            boton.setAttribute('aria-disabled', 'true');
+            boton.removeAttribute('href');
+            return;
         }
 
-        window.updateQuantity = function(index, change) {
-            let carrito = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
-            if (carrito[index]) {
-                carrito[index].cantidad += change;
-                if (carrito[index].cantidad <= 0) {
-                    carrito.splice(index, 1);
-                }
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(carrito));
-                renderCart();
-            }
-        };
+        let subtotal = 0;
+        let html = '';
 
-        window.removeItem = function(index) {
-            let carrito = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
-            carrito.splice(index, 1);
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(carrito));
-            renderCart();
-        };
+        items.forEach((item, index) => {
+            const totalItem = Carrito.totalLinea(item);
+            subtotal += totalItem;
+            const img = Carrito.resolverRuta(item.imagen_url);
+            const pers = item.personalizacion
+                ? `<small class="text-muted d-block">${esc(item.personalizacion.tamano || '')} ${esc(item.personalizacion.sabor_relleno || '')}</small>`
+                : '';
 
-        document.getElementById('btn-clear-cart').addEventListener('click', () => {
-            carritoVacidoManualmente = true;
-            localStorage.setItem(STORAGE_KEY, JSON.stringify([]));
-            renderCart();
+            html += `
+                <div class="d-flex justify-content-between align-items-center border-bottom pb-3">
+                    <div class="d-flex align-items-center gap-3">
+                        <img src="${esc(img)}" alt="${esc(item.nombre)}" width="60" height="60" class="rounded-3 shadow-sm mocca-u-072bce" loading="lazy">
+                        <div>
+                            <h6 class="mb-1 fw-semibold mocca-u-0ed0a1">${esc(item.nombre)}</h6>
+                            ${pers}
+                            <small class="text-muted">$${item.precio_unitario.toFixed(2)} c/u</small>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="input-group input-group-sm mocca-u-e3d221">
+                            <button class="btn btn-outline-secondary px-2" type="button" onclick="window.cambiarCantidad(${index}, -1)">-</button>
+                            <input type="text" class="form-control text-center bg-white" value="${item.cantidad}" readonly>
+                            <button class="btn btn-outline-secondary px-2" type="button" onclick="window.cambiarCantidad(${index}, 1)">+</button>
+                        </div>
+                        <span class="fw-semibold text-end mocca-u-574f25">$${totalItem.toFixed(2)}</span>
+                        <button class="btn btn-link text-danger p-0 ms-2" onclick="window.eliminarItem(${index})" title="Eliminar">🗑️</button>
+                    </div>
+                </div>`;
         });
 
-        document.addEventListener('DOMContentLoaded', renderCart);
-    </script>
+        contenedor.innerHTML = html;
+        const envio = costoEnvioDomicilio ?? 0;
+        document.getElementById('cart-envio').textContent =
+            costoEnvioDomicilio === null ? '—' : `$${envio.toFixed(2)}`;
+        document.getElementById('cart-subtotal').textContent = `$${subtotal.toFixed(2)}`;
+        document.getElementById('cart-total').textContent = `$${(subtotal + envio).toFixed(2)}`;
+        boton.classList.remove('disabled');
+        boton.removeAttribute('aria-disabled');
+        boton.setAttribute('href', 'checkout.html');
+    }
+
+    window.cambiarCantidad = (indice, delta) => {
+        Carrito.cambiarCantidad(indice, delta);
+        renderCart();
+    };
+
+    window.eliminarItem = (indice) => {
+        Carrito.eliminar(indice);
+        renderCart();
+    };
+
+    document.getElementById('btn-clear-cart').addEventListener('click', () => {
+        Carrito.vaciar();
+        renderCart();
+    });
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        await cargarCostoEnvio();
+        renderCart();
+    });
+</script>
 </body>
 </html>

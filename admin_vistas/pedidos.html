@@ -22,7 +22,7 @@
     <aside class="offcanvas-lg offcanvas-start mocca-sidebar d-flex flex-column justify-content-between p-3" tabindex="-1" id="sidebarAdmin" aria-labelledby="sidebarAdminLabel">
       <div>
         <div class="d-flex align-items-center justify-content-between pb-3 mb-3 border-bottom">
-          <a href="../index.html" class="text-decoration-none d-flex align-items-center gap-2">
+          <a href="../usuarios_vistas/index.html" class="text-decoration-none d-flex align-items-center gap-2">
             <img src="../img/logo/logo-cafe-mocca.webp" alt="Logo Café Mocca" width="110" height="36" loading="lazy">
           </a>
           <button type="button" class="btn-close d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#sidebarAdmin" aria-label="Cerrar menú lateral"></button>
@@ -45,7 +45,7 @@
           <i class="bi bi-person-badge fs-5" aria-hidden="true"></i>
           <strong class="small">Herber (Admin)</strong>
         </div>
-        <a href="../login.html" class="small text-decoration-none">Cerrar sesión</a>
+        <a href="../usuarios_vistas/login.html" class="small text-decoration-none">Cerrar sesión</a>
       </div>
     </aside>
 
@@ -72,7 +72,7 @@
 
       <main class="mocca-admin-content">
         <!-- Barra de Filtros con Labels Asociados -->
-        <section class="mocca-kpi-card mb-4" aria-label="Filtros de búsqueda de pedidos">
+        <section class="mocca-panel-card mb-4" aria-label="Panel de filtros para búsqueda de pedidos">
           <div class="row g-3 align-items-end">
             <div class="col-12 col-md-5">
               <label for="pedidos-buscar" class="form-label small fw-semibold mb-1">Buscar por ID, cliente o teléfono</label>
@@ -128,7 +128,21 @@
       </main>
     </div>
   </div>
-
+  <!-- Modal detalle de pedido -->
+  <div class="modal fade" id="modalDetallePedido" tabindex="-1" aria-labelledby="modalDetallePedidoLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header border-bottom">
+          <h5 class="modal-title font-title fw-bold fs-6" id="modalDetallePedidoLabel">Detalle del pedido</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body" id="pedido-detalle-body"></div>
+        <div class="modal-footer border-top py-2">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
   <div class="toast-container position-fixed bottom-0 end-0 p-3">
     <div id="mocca-toast" class="toast align-items-center border-0 mocca-badge-ok" role="status" aria-live="polite" aria-atomic="true">
       <div class="d-flex">
@@ -137,9 +151,11 @@
       </div>
     </div>
   </div>
-
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
   <script src="../js/config.js"></script>
+  <script src="../js/guard.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/adapters.js"></script>
   <script src="../js/ui.js"></script>
 </body>
 </html>

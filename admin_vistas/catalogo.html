@@ -22,7 +22,7 @@
     <aside class="offcanvas-lg offcanvas-start mocca-sidebar d-flex flex-column justify-content-between p-3" tabindex="-1" id="sidebarAdmin" aria-labelledby="sidebarAdminLabel">
       <div>
         <div class="d-flex align-items-center justify-content-between pb-3 mb-3 border-bottom">
-          <a href="../index.html" class="text-decoration-none d-flex align-items-center gap-2">
+          <a href="../usuarios_vistas/index.html" class="text-decoration-none d-flex align-items-center gap-2">
             <img src="../img/logo/logo-cafe-mocca.webp" alt="Logo Café Mocca" width="110" height="36" loading="lazy">
           </a>
           <button type="button" class="btn-close d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#sidebarAdmin" aria-label="Cerrar menú lateral"></button>
@@ -45,7 +45,7 @@
           <i class="bi bi-person-badge fs-5" aria-hidden="true"></i>
           <strong class="small">Herber (Admin)</strong>
         </div>
-        <a href="../login.html" class="small text-decoration-none">Cerrar sesión</a>
+        <a href="../usuarios_vistas/login.html" class="small text-decoration-none">Cerrar sesión</a>
       </div>
     </aside>
 
@@ -82,30 +82,33 @@
           <!-- PESTAÑA 1: Catálogo y Formulario de Producto -->
           <div class="tab-pane fade show active" id="pane-productos" role="tabpanel" aria-labelledby="tab-productos-btn" tabindex="0">
             <div class="row g-4">
-              <!-- Formulario de Producto (Requisitos Sección 7) -->
+              <!-- Formulario de Producto -->
               <div class="col-12 col-xl-5">
                 <section class="mocca-kpi-card" aria-labelledby="form-prod-titulo">
                   <h2 id="form-prod-titulo" class="h5 mb-3">Configurar Producto del Menú</h2>
-                  <form onsubmit="event.preventDefault(); MoccaUI.mostrarAviso('Producto guardado correctamente.');">
+                  <form id="form-producto" novalidate>
+                    <input type="hidden" id="cat-producto-id">
+
                     <div class="mb-3">
                       <label for="cat-nombre" class="form-label small fw-semibold">Nombre del platillo o pastel</label>
-                      <input type="text" id="cat-nombre" class="form-control" value="Pastel de Fresa con Queso (Ejemplo)" required>
+                      <input type="text" id="cat-nombre" class="form-control" minlength="2" maxlength="150" required>
+                    </div>
+
+                    <div class="mb-3">
+                      <label for="cat-descripcion" class="form-label small fw-semibold">Descripción</label>
+                      <textarea id="cat-descripcion" class="form-control" rows="2" maxlength="500"></textarea>
                     </div>
 
                     <div class="row g-3 mb-3">
                       <div class="col-6">
                         <label for="cat-categoria" class="form-label small fw-semibold">Categoría</label>
-                        <select id="cat-categoria" class="form-select">
-                          <option value="Pastelería" selected>Pastelería</option>
-                          <option value="Bistro">Bistro</option>
-                          <option value="Cafés">Cafés</option>
-                          <option value="Crepas y Postres">Crepas y Postres</option>
-                          <option value="Bebidas Frías">Bebidas Frías</option>
+                        <select id="cat-categoria" class="form-select" required>
+                          <option value="">Cargando categorías...</option>
                         </select>
                       </div>
                       <div class="col-6">
                         <label for="cat-precio" class="form-label small fw-semibold">Precio Base (USD)</label>
-                        <input type="number" id="cat-precio" class="form-control" step="0.01" min="0.50" value="16.50" required>
+                        <input type="number" id="cat-precio" class="form-control" step="0.01" min="0.01" required>
                       </div>
                     </div>
 
@@ -113,33 +116,42 @@
                       <div class="col-7">
                         <label for="cat-disponibilidad" class="form-label small fw-semibold">Modalidad de Venta</label>
                         <select id="cat-disponibilidad" class="form-select">
-                          <option value="disponible_hoy" selected>Disponible hoy (Vitrina/Bistro)</option>
+                          <option value="inmediata" selected>Disponible hoy (Vitrina/Bistro)</option>
                           <option value="bajo_pedido">Bajo pedido (Con anticipación)</option>
                         </select>
                       </div>
                       <div class="col-5">
                         <label for="cat-horas" class="form-label small fw-semibold">Horas anticipación</label>
-                        <input type="number" id="cat-horas" class="form-control" value="0" min="0" max="168" disabled>
+                        <input type="number" id="cat-horas" class="form-control" value="0" min="0" max="720" disabled>
                       </div>
                     </div>
 
                     <div class="mb-3">
+                      <label for="cat-imagen" class="form-label small fw-semibold">Imagen (ruta relativa)</label>
+                      <input type="text" id="cat-imagen" class="form-control" maxlength="255" placeholder="img/productos/mi-producto.webp">
+                    </div>
+
+                    <div class="mb-3">
                       <label for="cat-alergenos" class="form-label small fw-semibold">Alérgenos declarados</label>
-                      <input type="text" id="cat-alergenos" class="form-control" value="Gluten, Lácteos, Huevo" placeholder="Ej. Gluten, Lácteos, Frutos secos">
+                      <input type="text" id="cat-alergenos" class="form-control" maxlength="255" placeholder="Ej. Gluten, Lácteos, Frutos secos">
                     </div>
 
                     <div class="form-check form-switch mb-4">
                       <input class="form-check-input" type="checkbox" role="switch" id="cat-switch-personalizable">
-                      <label class="form-check-label fw-semibold" for="cat-switch-personalizable">Habilitar interruptor "Personalizable" (tamaños, rellenos y dedicatoria)</label>
+                      <label class="form-check-label fw-semibold" for="cat-switch-personalizable">Habilitar interruptor "Personalizable"</label>
                     </div>
 
-                    <!-- Único botón primario de la pantalla -->
-                    <button type="submit" class="btn btn-primary w-100">
-                      <i class="bi bi-floppy me-2" aria-hidden="true"></i>Guardar Cambios del Producto
-                    </button>
+                    <div class="d-flex gap-2">
+                      <button type="submit" id="btn-guardar-producto" class="btn btn-primary flex-grow-1">
+                        <i class="bi bi-floppy me-2" aria-hidden="true"></i>Guardar Producto
+                      </button>
+                      <button type="button" id="btn-cancelar-edicion" class="btn btn-outline-secondary d-none">Cancelar</button>
+                    </div>
                   </form>
                 </section>
               </div>
+
+            
 
               <!-- Tabla del Catálogo -->
               <div class="col-12 col-xl-7">
@@ -158,11 +170,12 @@
                           <th scope="col">Modalidad</th>
                           <th scope="col">Precio</th>
                           <th scope="col">Visibilidad</th>
+                          <th scope="col">Acciones</th>
                         </tr>
                       </thead>
                       <tbody id="admin-catalogo-tbody">
                         <tr>
-                          <td colspan="6" class="text-center py-4 texto-suave">Cargando catálogo...</td>
+                         <td colspan="7" class="text-center py-4 texto-suave">Cargando catálogo...</td>
                         </tr>
                       </tbody>
                     </table>
@@ -284,6 +297,9 @@
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
   <script src="../js/config.js"></script>
+  <script src="../js/guard.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/adapters.js"></script>
   <script src="../js/ui.js"></script>
 </body>
 </html>
