@@ -81,11 +81,11 @@
                         </div>
                         <div class="d-flex justify-content-between small text-muted">
                             <span>Envío estimado</span>
-                            <span id="cart-envio">$3.00</span>
+                            <span id="cart-envio">$2.50</span>
                         </div>
                         <div class="d-flex justify-content-between font-title fw-bold fs-5 pt-2 border-top mocca-u-b0166e">
                             <span>Total</span>
-                            <span id="cart-total">$3.00</span>
+                            <span id="cart-total">$0.00</span>
                         </div>
                     </div>
 
@@ -133,7 +133,7 @@
                     <a href="catalogo.html" class="btn btn-mocca-secondary btn-sm px-4">Explorar Menú</a>
                 </div>`;
             document.getElementById('cart-subtotal').textContent = '$0.00';
-            document.getElementById('cart-total').textContent = '$3.00';
+            document.getElementById('cart-total').textContent = '$0.00';
             boton.classList.add('disabled');
             boton.setAttribute('aria-disabled', 'true');
             boton.removeAttribute('href');
@@ -174,7 +174,7 @@
         });
 
         contenedor.innerHTML = html;
-        const envio = 3.00;
+        const envio = 2.50;
         document.getElementById('cart-subtotal').textContent = `$${subtotal.toFixed(2)}`;
         document.getElementById('cart-total').textContent = `$${(subtotal + envio).toFixed(2)}`;
         boton.classList.remove('disabled');

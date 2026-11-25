@@ -125,7 +125,7 @@ def crear_pedido(
         preparados = []
         subtotal = Decimal("0.00")
 
-        for item in datos.detalles:
+        for item in sorted(datos.detalles, key=lambda d: d.producto_id):
             producto = (
                 db.query(models.Producto)
                 .filter(models.Producto.id == item.producto_id)
@@ -135,6 +135,11 @@ def crear_pedido(
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail=f"El producto {item.producto_id} no está disponible",
+                )
+            if item.personalizacion is not None and not producto.es_personalizable:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"{producto.nombre} no admite personalización",
                 )
 
             if producto.disponibilidad == "bajo_pedido":

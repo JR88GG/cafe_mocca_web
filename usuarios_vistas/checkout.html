@@ -258,12 +258,16 @@
                     cantidad: item.cantidad
                 };
 
-                const pers = item.personalizacion;
-                if (pers) {
+                 if (pers) {
                     const personalizacion = {
                         dedicatoria: (pers.mensaje || '').trim() || null,
                         notas: (pers.notas || '').trim() || null
                     };
+                    if (pers.fecha_entrega_deseada) {
+                        personalizacion.fecha_entrega_deseada = new Date(
+                            `${pers.fecha_entrega_deseada}T12:00:00`
+                        ).toISOString();
+                    }
                     if (Array.isArray(pers.opciones) && pers.opciones.length > 0) {
                         personalizacion.opciones = pers.opciones;
                     }

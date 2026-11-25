@@ -256,11 +256,22 @@
                 meta.textContent = `${fechaCorta(crudo.fecha)} — ${entrega} · ${pedido.metodo_pago}`;
 
                 pintarPasos(pedido.estado_codigo, crudo.tipo_entrega);
-
-                listaContainer.innerHTML = (crudo.detalles || []).map((d) => {
+             listaContainer.innerHTML = (crudo.detalles || []).map((d) => {
                     const nombre = d.producto?.nombre || 'Producto';
                     const pers = d.personalizacion;
+                    const unitario =
+                        (Number(d.precio_aplicado) || 0) +
+                        (Number(d.recargo_personalizacion) || 0);
+
                     let extra = '';
+                    if (Array.isArray(pers?.opciones) && pers.opciones.length > 0) {
+                        const nombres = pers.opciones
+                            .map((o) => o.opcion?.nombre)
+                            .filter(Boolean);
+                        if (nombres.length > 0) {
+                            extra += `<div class="small text-muted">Opciones: ${esc(nombres.join(', '))}</div>`;
+                        }
+                    }
                     if (pers?.dedicatoria) {
                         extra += `<div class="small text-muted">Dedicatoria: ${esc(pers.dedicatoria)}</div>`;
                     }
@@ -272,7 +283,7 @@
                         <div class="d-flex justify-content-between align-items-center py-1 border-bottom mocca-u-e7992d">
                             <div>
                                 <h6 class="mb-0 fw-semibold mocca-u-0ed0a1">${esc(nombre)}</h6>
-                                <small class="text-muted">Cantidad: ${d.cantidad} (${dinero(d.precio_aplicado)} c/u)</small>
+                                <small class="text-muted">Cantidad: ${d.cantidad} (${dinero(unitario)} c/u)</small>
                                 ${extra}
                             </div>
                             <span class="fw-semibold mocca-u-b0166e">${dinero(d.subtotal_linea)}</span>
