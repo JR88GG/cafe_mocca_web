@@ -20,7 +20,22 @@ from app import models, schemas
 
 CLAVE_ENVIO = "costo_envio_domicilio"
 ENVIO_POR_DEFECTO = Decimal("2.50")
-
+TRANSICIONES_ESTADO = {
+    models.EstadoPedido.recibido: {
+        models.EstadoPedido.en_preparacion,
+        models.EstadoPedido.cancelado,
+    },
+    models.EstadoPedido.en_preparacion: {
+        models.EstadoPedido.listo,
+        models.EstadoPedido.cancelado,
+    },
+    models.EstadoPedido.listo: {
+        models.EstadoPedido.entregado,
+        models.EstadoPedido.cancelado,
+    },
+    models.EstadoPedido.entregado: set(),
+    models.EstadoPedido.cancelado: set(),
+}
 
 def _ahora() -> datetime:
     return datetime.now(timezone.utc)
@@ -257,3 +272,85 @@ def crear_pedido(
 
     return obtener_pedido(db, pedido.id)
 
+def listar_pedidos(db: Session, estado: str | None = None):
+    consulta = _consulta_con_relaciones(db)
+    if estado:
+        try:
+            consulta = consulta.filter(
+                models.Pedido.estado == models.EstadoPedido(estado)
+            )
+        except ValueError:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Estado de pedido inválido",
+            )
+    return consulta.order_by(models.Pedido.fecha.desc()).all()
+
+
+def actualizar_estado(db: Session, pedido_id: int, nuevo_estado: str):
+    try:
+        pedido = (
+            db.query(models.Pedido)
+            .filter(models.Pedido.id == pedido_id)
+            .with_for_update()
+            .first()
+        )
+        if not pedido:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Pedido no encontrado",
+            )
+
+        actual = pedido.estado
+        nuevo = models.EstadoPedido(nuevo_estado)
+
+        if nuevo == actual:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="El pedido ya está en ese estado",
+            )
+
+        permitidos = TRANSICIONES_ESTADO.get(actual, set())
+        if nuevo not in permitidos:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Transición no permitida: {actual.value} → {nuevo.value}",
+            )
+
+        if nuevo == models.EstadoPedido.cancelado:
+            detalles = (
+                db.query(models.DetallePedido)
+                .filter(models.DetallePedido.pedido_id == pedido.id)
+                .order_by(models.DetallePedido.producto_id)
+                .all()
+            )
+            for detalle in detalles:
+                inventario = (
+                    db.query(models.InventarioProducto)
+                    .filter(
+                        models.InventarioProducto.producto_id == detalle.producto_id
+                    )
+                    .with_for_update()
+                    .first()
+                )
+                if inventario is not None:
+                    inventario.cantidad_disponible += detalle.cantidad
+                    inventario.actualizado_en = _ahora()
+
+        pedido.estado = nuevo
+        db.commit()
+
+    except HTTPException:
+        db.rollback()
+        raise
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="No se pudo actualizar el estado del pedido",
+        )
+    except Exception:
+        db.rollback()
+        raise
+
+    return obtener_pedido(db, pedido_id)

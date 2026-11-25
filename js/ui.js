@@ -554,12 +554,20 @@ const MoccaUI = {
     }
   },
 
-  async inicializarAdminPedidos() {
+   async inicializarAdminPedidos() {
     const tbody = document.getElementById("admin-pedidos-tbody");
     const inputBuscar = document.getElementById("pedidos-buscar");
     const selectEstado = document.getElementById("pedidos-filtro-estado");
     if (!tbody) return;
     let pedidosLista = [];
+
+    const CODIGO_ESTADO = {
+      Recibido: "recibido",
+      "En preparación": "en_preparacion",
+      Listo: "listo",
+      Entregado: "entregado",
+      Cancelado: "cancelado"
+    };
 
     const renderizarTabla = () => {
       const q = inputBuscar ? inputBuscar.value.trim().toLowerCase() : "";
@@ -589,7 +597,6 @@ const MoccaUI = {
       filtrados.forEach((ped) => {
         const tr = document.createElement("tr");
 
-        // Col 1: ID + Fecha
         const tdId = document.createElement("td");
         const divId = document.createElement("div");
         divId.className = "fw-bold";
@@ -600,7 +607,6 @@ const MoccaUI = {
         tdId.appendChild(divId);
         tdId.appendChild(divFecha);
 
-        // Col 2: Cliente + Contacto
         const tdCli = document.createElement("td");
         const divNom = document.createElement("div");
         divNom.className = "fw-semibold";
@@ -611,11 +617,9 @@ const MoccaUI = {
         tdCli.appendChild(divNom);
         tdCli.appendChild(divTel);
 
-        // Col 3: Detalle
         const tdDet = document.createElement("td");
         tdDet.textContent = ped.detalle_resumen;
 
-        // Col 4: Entrega y Pago
         const tdEnt = document.createElement("td");
         const divTipo = document.createElement("div");
         divTipo.className = "small";
@@ -626,16 +630,13 @@ const MoccaUI = {
         tdEnt.appendChild(divTipo);
         tdEnt.appendChild(divPago);
 
-        // Col 5: Total
         const tdTot = document.createElement("td");
         tdTot.className = "mocca-price fs-6";
         tdTot.textContent = this.formatearMoneda(ped.total);
 
-        // Col 6: Badge Estado
         const tdEst = document.createElement("td");
         tdEst.appendChild(this.crearBadgeEstadoPedido(ped.estado));
 
-        // Col 7: Selector rápido de cambio de estado
         const tdAcc = document.createElement("td");
         const selectCambiar = document.createElement("select");
         selectCambiar.className = "form-select form-select-sm";
@@ -648,10 +649,34 @@ const MoccaUI = {
           selectCambiar.appendChild(opt);
         });
 
-        selectCambiar.addEventListener("change", () => {
-          ped.estado = selectCambiar.value;
-          renderizarTabla();
-          this.mostrarAviso(`Estado de ${ped.codigo} actualizado a "${ped.estado}".`);
+        const esFinal = ped.estado === "Entregado" || ped.estado === "Cancelado";
+        selectCambiar.disabled = esFinal;
+        if (esFinal) {
+          selectCambiar.title = "Un pedido entregado o cancelado ya no cambia de estado.";
+        }
+
+        selectCambiar.addEventListener("change", async () => {
+          const anterior = ped.estado;
+          const nuevoCodigo = CODIGO_ESTADO[selectCambiar.value];
+          selectCambiar.disabled = true;
+
+          try {
+            const actualizado = await apiFetch(`/pedidos/${ped.id}/estado`, {
+              method: "PATCH",
+              body: JSON.stringify({ estado: nuevoCodigo })
+            });
+            pedidosLista = pedidosLista.map((p) =>
+              p.id === ped.id ? adaptarPedido(actualizado) : p
+            );
+            renderizarTabla();
+            this.mostrarAviso(
+              `${ped.codigo}: estado actualizado a "${ESTADOS_PEDIDO[nuevoCodigo] || selectCambiar.value}".`
+            );
+          } catch (error) {
+            selectCambiar.value = anterior;
+            selectCambiar.disabled = false;
+            this.mostrarAviso(error.message || "No se pudo actualizar el estado.");
+          }
         });
 
         tdAcc.appendChild(selectCambiar);
@@ -668,13 +693,19 @@ const MoccaUI = {
     };
 
     try {
-      pedidosLista = (await this.cargarDatos("/pedidos", "data/pedidos.json", true))
-        .map(adaptarPedido);
+      pedidosLista = (await this.cargarDatos("/pedidos")).map(adaptarPedido);
       renderizarTabla();
       if (inputBuscar) inputBuscar.addEventListener("input", renderizarTabla);
       if (selectEstado) selectEstado.addEventListener("change", renderizarTabla);
-    } catch {
+    } catch (error) {
       tbody.replaceChildren();
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 7;
+      td.className = "text-center texto-suave py-4";
+      td.textContent = error.message || "No se pudieron cargar los pedidos.";
+      tr.appendChild(td);
+      tbody.appendChild(tr);
     }
   },
 

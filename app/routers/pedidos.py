@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
+from app.dependencies import get_current_admin, get_current_user
 
 from app import models, schemas
 from app.database import get_db
@@ -47,3 +48,21 @@ def ver_pedido(
             detail="No tienes permiso para ver este pedido",
         )
     return pedido
+    
+@router.get("", response_model=list[schemas.PedidoOut])
+def listar_pedidos(
+    estado: str | None = None,
+    db: Session = Depends(get_db),
+    admin: models.Usuario = Depends(get_current_admin),
+):
+    return pedidos_service.listar_pedidos(db, estado=estado)
+
+
+@router.patch("/{pedido_id}/estado", response_model=schemas.PedidoOut)
+def cambiar_estado(
+    pedido_id: int,
+    datos: schemas.PedidoEstadoUpdate,
+    db: Session = Depends(get_db),
+    admin: models.Usuario = Depends(get_current_admin),
+):
+    return pedidos_service.actualizar_estado(db, pedido_id, datos.estado)

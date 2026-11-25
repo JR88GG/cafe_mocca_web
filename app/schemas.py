@@ -203,7 +203,10 @@ class PedidoCreate(BaseModel):
         if self.tipo_entrega == "domicilio" and not (self.direccion_entrega or "").strip():
             raise ValueError("La entrega a domicilio requiere direccion_entrega")
         return self
-
+class PedidoEstadoUpdate(BaseModel):
+    estado: Literal[
+        "recibido", "en_preparacion", "listo", "entregado", "cancelado"
+    ]
 
 class OpcionPersonalizacionOut(BaseModel):
     id: int
