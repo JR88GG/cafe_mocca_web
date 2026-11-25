@@ -10,6 +10,7 @@ import enum
 from datetime import datetime
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     Column,
     Computed,
@@ -158,7 +159,60 @@ class InventarioProducto(Base):
 
     producto = relationship("Producto", back_populates="inventario")
 
+class Insumo(Base):
+    __tablename__ = "insumos"
 
+    id = Column(Integer, primary_key=True, index=True)
+    nombre = Column(String(120), unique=True, nullable=False)
+    tipo = Column(String(15), nullable=False, default="ingrediente")
+    unidad_medida_id = Column(
+        SmallInteger,
+        ForeignKey("unidades_medida.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    stock_actual = Column(Numeric(12, 3), nullable=False, default=0)
+    stock_minimo = Column(Numeric(12, 3), nullable=False, default=0)
+    costo_promedio = Column(Numeric(12, 4), nullable=False, default=0)
+    activo = Column(Boolean, nullable=False, default=True)
+    actualizado_en = Column(
+        DateTime(timezone=True), nullable=False, default=datetime.utcnow
+    )
+
+    unidad = relationship("UnidadMedida")
+    movimientos = relationship("MovimientoInventario", back_populates="insumo")
+
+    @property
+    def estado(self):
+        if self.stock_actual <= 0:
+            return "Sin stock"
+        if self.stock_actual <= self.stock_minimo:
+            return "Bajo"
+        return "OK"
+
+class MovimientoInventario(Base):
+    __tablename__ = "movimientos_inventario"
+
+    id = Column(BigInteger, primary_key=True, index=True)
+    insumo_id = Column(
+        Integer,
+        ForeignKey("insumos.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    tipo = Column(String(20), nullable=False)
+    cantidad = Column(Numeric(12, 3), nullable=False)
+    costo_unitario = Column(Numeric(12, 4), nullable=True)
+    pedido_id = Column(
+        Integer, ForeignKey("pedidos.id", ondelete="RESTRICT"), nullable=True
+    )
+    usuario_id = Column(
+        Integer, ForeignKey("usuarios.id", ondelete="RESTRICT"), nullable=False
+    )
+    fecha = Column(DateTime(timezone=True), nullable=False, default=datetime.utcnow)
+    notas = Column(String(255), nullable=True)
+
+    insumo = relationship("Insumo", back_populates="movimientos")
+    usuario = relationship("Usuario")
 class Pedido(Base):
     __tablename__ = "pedidos"
 

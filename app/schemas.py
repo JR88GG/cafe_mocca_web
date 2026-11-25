@@ -269,3 +269,71 @@ class PedidoOut(BaseModel):
 
     class Config:
         from_attributes = True
+
+# ---------- Insumos y kárdex ----------
+
+class InsumoCreate(BaseModel):
+    nombre: str = Field(min_length=2, max_length=120)
+    tipo: Literal["ingrediente", "empaque", "otro"] = "ingrediente"
+    unidad_medida_id: int = Field(gt=0)
+    stock_minimo: Decimal = Field(
+        default=Decimal("0"), ge=0, max_digits=12, decimal_places=3
+    )
+
+
+class InsumoBasicoOut(BaseModel):
+    id: int
+    nombre: str
+    unidad: UnidadMedidaOut | None = None
+
+    class Config:
+        from_attributes = True
+
+
+class InsumoOut(InsumoBasicoOut):
+    tipo: str
+    unidad_medida_id: int
+    stock_actual: Decimal
+    stock_minimo: Decimal
+    costo_promedio: Decimal
+    activo: bool
+    estado: str
+    actualizado_en: datetime
+
+
+class MovimientoInventarioCreate(BaseModel):
+    tipo: Literal[
+        "entrada_compra",
+        "salida_consumo",
+        "merma",
+        "ajuste_positivo",
+        "ajuste_negativo",
+    ]
+    cantidad: Decimal = Field(gt=0, max_digits=12, decimal_places=3)
+    costo_unitario: Decimal | None = Field(
+        default=None, ge=0, max_digits=12, decimal_places=4
+    )
+    notas: str | None = Field(default=None, max_length=255)
+
+    @model_validator(mode="after")
+    def validar_reglas(self):
+        if self.tipo == "entrada_compra" and self.costo_unitario is None:
+            raise ValueError("entrada_compra requiere costo_unitario")
+        if self.tipo in ("merma", "ajuste_positivo", "ajuste_negativo"):
+            if not (self.notas or "").strip():
+                raise ValueError(f"{self.tipo} requiere notas")
+        return self
+
+
+class MovimientoInventarioOut(BaseModel):
+    id: int
+    insumo_id: int
+    tipo: str
+    cantidad: Decimal
+    costo_unitario: Decimal | None = None
+    fecha: datetime
+    notas: str | None = None
+    insumo: InsumoBasicoOut | None = None
+
+    class Config:
+        from_attributes = True

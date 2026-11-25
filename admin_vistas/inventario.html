@@ -69,15 +69,22 @@
 
             <!-- Contenido Principal -->
             <main class="container-fluid p-4 flex-grow-1 mocca-u-19de0a">
+
+                <div id="inventario-alert" class="alert border-0 rounded-3 py-2 small mb-3 d-none" role="alert"></div>
                 
                 <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
                     <div>
                         <h1 class="font-title fw-bold fs-4 mb-1 mocca-u-b0166e">Gestión de Stock y Movimientos</h1>
                         <p class="text-muted small mb-0">Control en tiempo real de insumos, stock de productos terminados y registro de mermas/compras.</p>
                     </div>
-                    <button class="btn btn-mocca-primary btn-sm px-3 py-2" data-bs-toggle="modal" data-bs-target="#modalMovimiento">
-                        ➕ Registrar Movimiento
-                    </button>
+                     <div class="d-flex gap-2">
+                        <button class="btn btn-outline-secondary btn-sm px-3 py-2" data-bs-toggle="modal" data-bs-target="#modalInsumo">
+                            ➕ Nuevo insumo
+                        </button>
+                        <button class="btn btn-mocca-primary btn-sm px-3 py-2" data-bs-toggle="modal" data-bs-target="#modalMovimiento">
+                            ➕ Registrar Movimiento
+                        </button>
+                    </div>
                 </div>
 
                 <div class="mocca-card p-3 shadow-sm mb-4">
@@ -100,9 +107,9 @@
                             <div class="table-responsive">
                                 <table class="table table-hover align-middle small mb-0">
                                     <thead class="table-light">
-                                        <tr>
+                                        <tr>   
                                             <th>Insumo</th>
-                                            <th>Categoría</th>
+                                            <th>Tipo</th>
                                             <th>Stock Actual</th>
                                             <th>Unidad</th>
                                             <th>Estado</th>
@@ -120,7 +127,7 @@
                                     <thead class="table-light">
                                         <tr>
                                             <th>Producto</th>
-                                            <th>Categoría</th>
+                                            <th>Tipo</th>
                                             <th>Disponible</th>
                                             <th>Precio Venta</th>
                                         </tr>
@@ -171,6 +178,7 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <form id="form-movimiento" novalidate>
+                     <div id="movimiento-error" class="alert alert-danger d-none py-2 mb-0 small" role="alert"></div>
                     <div class="modal-body vstack gap-2 py-3">
                         
                         <div>
@@ -205,162 +213,486 @@
                         </div>
 
                         <div id="campo-costo-compra">
-                            <label class="form-label fw-semibold small mb-1 mocca-u-b0166e" for="input-costo-compra">Costo Total ($) *</label>
+                             <label class="form-label fw-semibold small mb-1 mocca-u-b0166e" for="input-costo-compra">Costo unitario ($) *</label>
                             <input type="number" step="0.01" min="0.01" class="form-control form-control-mocca" placeholder="0.00" id="input-costo-compra">
                         </div>
+                        <div id="campo-direccion-ajuste" class="d-none">
+                            <label class="form-label fw-semibold small mb-1 mocca-u-b0166e" for="select-direccion-ajuste">Dirección del ajuste *</label>
+                            <select class="form-select form-select-mocca" id="select-direccion-ajuste">
+                                <option value="positivo" selected>Sumar stock (+)</option>
+                                <option value="negativo">Restar stock (−)</option>
+                            </select>
+                        </div>
 
+                        <div id="campo-notas-ajuste" class="d-none">
+                            <label class="form-label fw-semibold small mb-1 text-danger" for="input-notas-ajuste">Justificación del ajuste *</label>
+                            <input type="text" class="form-control form-control-mocca" id="input-notas-ajuste" maxlength="255" placeholder="Ej. Conteo físico de cierre">
+                        </div>
                     </div>
                     <div class="modal-footer border-top py-2">
                         <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
                         <button type="submit" class="btn btn-mocca-primary btn-sm px-3">Guardar Movimiento</button>
                     </div>
+                                         
                 </form>
             </div>
         </div>
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="../js/config.js"></script>
+    <script src="../js/guard.js"></script>
+    <script src="../js/api.js"></script>
+    <script src="../js/adapters.js"></script>
     <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            const cacheBuster = '?t=' + Date.now();
+        const ETIQUETAS_MOVIMIENTO = {
+            entrada_compra: "Compra / Entrada",
+            salida_consumo: "Consumo",
+            merma: "Merma",
+            ajuste_positivo: "Ajuste (+)",
+            ajuste_negativo: "Ajuste (−)"
+        };
+        const TIPOS_ENTRADA = ["entrada_compra", "ajuste_positivo"];
 
-            // 1. Cargar los 20 Insumos desde ../data/insumos.json
-            fetch('../data/insumos.json' + cacheBuster)
-                .then(res => res.json())
-                .then(insumos => {
-                    const tbodyInsumos = document.getElementById('tbody-insumos');
-                    const selectInsumo = document.getElementById('select-insumo-movimiento');
-                    tbodyInsumos.textContent = '';
+        let insumosCache = [];
+        let movimientosCache = [];
+        let inventarioProductosCache = [];
+        let mapaProductos = {};
 
-                    insumos.forEach(item => {
-                        const tr = document.createElement('tr');
+        function numero(valor) {
+            return Number(valor) || 0;
+        }
 
-                        const tdNombre = document.createElement('td');
-                        tdNombre.className = 'fw-semibold';
-                        tdNombre.textContent = item.nombre;
+        function cantidadCorta(valor) {
+            return numero(valor).toLocaleString("es-SV", { maximumFractionDigits: 3 });
+        }
 
-                        const tdCat = document.createElement('td');
-                        tdCat.textContent = item.categoria;
+        function dinero(valor) {
+            return `$${numero(valor).toFixed(2)}`;
+        }
 
-                        const tdStock = document.createElement('td');
-                        tdStock.textContent = item.stock_actual;
+        function fechaCorta(iso) {
+            if (!iso) return "";
+            const fecha = new Date(iso);
+            if (Number.isNaN(fecha.getTime())) return "";
+            return fecha.toLocaleDateString("es-SV", { day: "2-digit", month: "short", year: "numeric" });
+        }
 
-                        const tdUnidad = document.createElement('td');
-                        tdUnidad.textContent = item.unidad;
+        function esc(texto) {
+            return String(texto ?? "")
+                .replaceAll("&", "&amp;")
+                .replaceAll("<", "&lt;")
+                .replaceAll(">", "&gt;")
+                .replaceAll('"', "&quot;")
+                .replaceAll("'", "&#39;");
+        }
 
-                        const tdEstado = document.createElement('td');
-                        const badge = document.createElement('span');
-                        let claseBadge = 'badge bg-success';
-                        if (item.estado === 'Bajo Stock') claseBadge = 'badge bg-warning text-dark';
-                        if (item.estado === 'Crítico') claseBadge = 'badge bg-danger';
-                        badge.className = claseBadge;
-                        badge.textContent = item.estado;
-                        tdEstado.appendChild(badge);
+        function mostrarAlerta(mensaje, tipo = "success") {
+            const contenedor = document.getElementById("inventario-alert");
+            contenedor.className = `alert alert-${tipo} border-0 rounded-3 py-2 small mb-3`;
+            contenedor.textContent = mensaje;
+        }
 
-                        tr.append(tdNombre, tdCat, tdStock, tdUnidad, tdEstado);
-                        tbodyInsumos.appendChild(tr);
+        function badgeEstado(estado) {
+            const clase = estado === "Sin stock"
+                ? "bg-danger"
+                : estado === "Bajo"
+                    ? "bg-warning text-dark"
+                    : "bg-success";
+            return `<span class="badge ${clase}">${esc(estado)}</span>`;
+        }
 
-                        // Agregar también al selector del modal
-                        const opt = document.createElement('option');
-                        opt.value = item.id;
-                        opt.textContent = item.nombre + ' (' + item.unidad + ')';
-                        selectInsumo.appendChild(opt);
+        function renderInsumos() {
+            const tbody = document.getElementById("tbody-insumos");
+            const select = document.getElementById("select-insumo-movimiento");
+            tbody.replaceChildren();
+            select.replaceChildren();
+
+            const placeholder = document.createElement("option");
+            placeholder.value = "";
+            placeholder.textContent = "Seleccionar elemento...";
+            select.appendChild(placeholder);
+
+            if (insumosCache.length === 0) {
+                const tr = document.createElement("tr");
+                const td = document.createElement("td");
+                td.colSpan = 5;
+                td.className = "text-center text-muted py-4";
+                td.textContent = "No hay insumos registrados. Crea el primero con «Nuevo insumo».";
+                tr.appendChild(td);
+                tbody.appendChild(tr);
+                return;
+            }
+
+            insumosCache.forEach((item) => {
+                const unidad = item.unidad?.codigo || "";
+                const tr = document.createElement("tr");
+
+                const tdNombre = document.createElement("td");
+                tdNombre.className = "fw-semibold";
+                tdNombre.textContent = item.nombre;
+
+                const tdTipo = document.createElement("td");
+                tdTipo.textContent = item.tipo;
+
+                const tdStock = document.createElement("td");
+                tdStock.textContent = `${cantidadCorta(item.stock_actual)} ${unidad}`;
+
+                const tdUnidad = document.createElement("td");
+                tdUnidad.textContent = item.unidad?.nombre || "—";
+
+                const tdEstado = document.createElement("td");
+                tdEstado.innerHTML = badgeEstado(item.estado);
+
+                tr.append(tdNombre, tdTipo, tdStock, tdUnidad, tdEstado);
+                tbody.appendChild(tr);
+
+                const opt = document.createElement("option");
+                opt.value = String(item.id);
+                opt.textContent = `${item.nombre} (${unidad})`;
+                select.appendChild(opt);
+            });
+        }
+
+        function renderProductos() {
+            const tbody = document.getElementById("tbody-productos");
+            tbody.replaceChildren();
+
+            if (inventarioProductosCache.length === 0) {
+                const tr = document.createElement("tr");
+                const td = document.createElement("td");
+                td.colSpan = 4;
+                td.className = "text-center text-muted py-4";
+                td.textContent = "No hay productos terminados con inventario registrado.";
+                tr.appendChild(td);
+                tbody.appendChild(tr);
+                return;
+            }
+
+            inventarioProductosCache.forEach((fila) => {
+                const info = mapaProductos[fila.producto_id] || {};
+                const tr = document.createElement("tr");
+
+                const tdNombre = document.createElement("td");
+                tdNombre.className = "fw-semibold";
+                tdNombre.textContent = fila.producto?.nombre || info.nombre || `#${fila.producto_id}`;
+
+                const tdCat = document.createElement("td");
+                tdCat.textContent = info.categoria || "—";
+
+                const tdDisp = document.createElement("td");
+                const disponible = numero(fila.cantidad_disponible);
+                tdDisp.textContent = cantidadCorta(disponible);
+                if (disponible <= numero(fila.stock_minimo)) {
+                    const badge = document.createElement("span");
+                    badge.className = "badge bg-warning text-dark ms-2";
+                    badge.textContent = "Bajo";
+                    tdDisp.appendChild(badge);
+                }
+
+                const tdPrecio = document.createElement("td");
+                tdPrecio.textContent = dinero(info.precio_base);
+
+                tr.append(tdNombre, tdCat, tdDisp, tdPrecio);
+                tbody.appendChild(tr);
+            });
+        }
+
+        function renderMovimientos() {
+            const tbody = document.getElementById("tbody-movimientos");
+            tbody.replaceChildren();
+
+            if (movimientosCache.length === 0) {
+                const tr = document.createElement("tr");
+                const td = document.createElement("td");
+                td.colSpan = 5;
+                td.className = "text-center text-muted py-4";
+                td.textContent = "Todavía no hay movimientos registrados.";
+                tr.appendChild(td);
+                tbody.appendChild(tr);
+                return;
+            }
+
+            movimientosCache.forEach((mov) => {
+                const esEntrada = TIPOS_ENTRADA.includes(mov.tipo);
+                const unidad = mov.insumo?.unidad?.codigo || "";
+                const tr = document.createElement("tr");
+
+                const tdFecha = document.createElement("td");
+                tdFecha.textContent = fechaCorta(mov.fecha);
+
+                const tdTipo = document.createElement("td");
+                const badge = document.createElement("span");
+                badge.className = esEntrada ? "badge bg-primary" : "badge bg-danger";
+                badge.textContent = ETIQUETAS_MOVIMIENTO[mov.tipo] || mov.tipo;
+                tdTipo.appendChild(badge);
+
+                const tdElem = document.createElement("td");
+                tdElem.textContent = mov.insumo?.nombre || `#${mov.insumo_id}`;
+
+                const tdCant = document.createElement("td");
+                tdCant.textContent = `${esEntrada ? "+" : "−"}${cantidadCorta(mov.cantidad)} ${unidad}`;
+
+                const tdMotivo = document.createElement("td");
+                tdMotivo.textContent = mov.notas || "—";
+
+                tr.append(tdFecha, tdTipo, tdElem, tdCant, tdMotivo);
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function cargarTodo() {
+            try {
+                const [insumos, movimientos] = await Promise.all([
+                    apiFetch("/insumos"),
+                    apiFetch("/insumos/movimientos?limite=100")
+                ]);
+                insumosCache = insumos;
+                movimientosCache = movimientos;
+                renderInsumos();
+                renderMovimientos();
+            } catch (error) {
+                mostrarAlerta(error.message || "No se pudieron cargar los insumos.", "danger");
+            }
+        }
+
+        async function cargarProductosTerminados() {
+            try {
+                const [inventario, productos, categorias] = await Promise.all([
+                    apiFetch("/inventario/"),
+                    apiFetch("/productos/"),
+                    apiFetch("/categorias/")
+                ]);
+                const mapaCategorias = mapaDeCategorias(categorias);
+                mapaProductos = {};
+                productos
+                    .map((p) => adaptarProducto(p, mapaCategorias))
+                    .forEach((p) => {
+                        mapaProductos[p.id] = p;
                     });
-                })
-                .catch(err => console.error('Error cargando insumos:', err));
+                inventarioProductosCache = inventario;
+                renderProductos();
+            } catch (error) {
+                mostrarAlerta(error.message || "No se pudieron cargar los productos terminados.", "danger");
+            }
+        }
 
-            // 2. Cargar Productos Terminados desde ../data/productos.json
-            fetch('../data/productos.json' + cacheBuster)
-                .then(res => res.json())
-                .then(productos => {
-                    const tbodyProductos = document.getElementById('tbody-productos');
-                    tbodyProductos.textContent = '';
+        async function cargarUnidades() {
+            const select = document.getElementById("insumo-unidad");
+            try {
+                const unidades = await apiFetch("/unidades");
+                select.replaceChildren();
+                const placeholder = document.createElement("option");
+                placeholder.value = "";
+                placeholder.textContent = "Seleccionar unidad...";
+                select.appendChild(placeholder);
+                unidades.forEach((unidad) => {
+                    const opt = document.createElement("option");
+                    opt.value = String(unidad.id);
+                    opt.textContent = `${unidad.nombre} (${unidad.codigo})`;
+                    select.appendChild(opt);
+                });
+            } catch (error) {
+                mostrarAlerta(error.message || "No se pudieron cargar las unidades.", "danger");
+            }
+        }
 
-                    productos.forEach(prod => {
-                        const tr = document.createElement('tr');
+        function aplicarReglasTipo() {
+            const tipo = document.getElementById("select-tipo-movimiento").value;
+            const esCompra = tipo === "compra";
+            const esMerma = tipo === "merma";
+            const esAjuste = tipo === "ajuste";
 
-                        const tdNombre = document.createElement('td');
-                        tdNombre.className = 'fw-semibold';
-                        tdNombre.textContent = prod.nombre.replace(' (Ejemplo)', '');
+            document.getElementById("campo-costo-compra").classList.toggle("d-none", !esCompra);
+            document.getElementById("input-costo-compra").required = esCompra;
 
-                        const tdCat = document.createElement('td');
-                        tdCat.textContent = prod.categoria;
+            document.getElementById("campo-motivo-merma").classList.toggle("d-none", !esMerma);
+            document.getElementById("input-motivo-merma").required = esMerma;
 
-                        const tdDisp = document.createElement('td');
-                        tdDisp.textContent = prod.disponible_hoy ? 'En vitrina (Disponible)' : 'Bajo pedido';
+            document.getElementById("campo-direccion-ajuste").classList.toggle("d-none", !esAjuste);
+            document.getElementById("campo-notas-ajuste").classList.toggle("d-none", !esAjuste);
+            document.getElementById("input-notas-ajuste").required = esAjuste;
+        }
 
-                        const tdPrecio = document.createElement('td');
-                        tdPrecio.textContent = '$' + Number(prod.precio_base).toFixed(2);
+        function motivoMermaTexto() {
+            const select = document.getElementById("input-motivo-merma");
+            const opcion = select.selectedOptions[0];
+            return opcion ? opcion.textContent.trim() : "";
+        }
 
-                        tr.append(tdNombre, tdCat, tdDisp, tdPrecio);
-                        tbodyProductos.appendChild(tr);
-                    });
-                })
-                .catch(err => console.error('Error cargando productos:', err));
+        document.addEventListener("DOMContentLoaded", () => {
+            document.getElementById("select-tipo-movimiento").addEventListener("change", aplicarReglasTipo);
+            aplicarReglasTipo();
 
-            // 3. Cargar Movimientos desde ../data/movimientos.json
-            fetch('../data/movimientos.json' + cacheBuster)
-                .then(res => res.json())
-                .then(movimientos => {
-                    const tbodyMov = document.getElementById('tbody-movimientos');
-                    tbodyMov.textContent = '';
+            document.getElementById("modalMovimiento").addEventListener("show.bs.modal", () => {
+                document.getElementById("movimiento-error").classList.add("d-none");
+            });
+            document.getElementById("modalInsumo").addEventListener("show.bs.modal", () => {
+                document.getElementById("insumo-error").classList.add("d-none");
+            });
 
-                    movimientos.forEach(mov => {
-                        const tr = document.createElement('tr');
+            document.getElementById("form-movimiento").addEventListener("submit", async (e) => {
+                e.preventDefault();
+                const errorBox = document.getElementById("movimiento-error");
+                errorBox.classList.add("d-none");
 
-                        const tdFecha = document.createElement('td');
-                        tdFecha.textContent = mov.fecha ? mov.fecha.split('T')[0] : '2026-10-25';
+                const insumoId = document.getElementById("select-insumo-movimiento").value;
+                const cantidad = Number.parseFloat(document.getElementById("input-cantidad-movimiento").value);
+                const tipoUi = document.getElementById("select-tipo-movimiento").value;
 
-                        const tdTipo = document.createElement('td');
-                        const badge = document.createElement('span');
-                        const esEntrada = mov.tipo && mov.tipo.toLowerCase() === 'entrada';
-                        badge.className = esEntrada ? 'badge bg-primary' : 'badge bg-danger';
-                        badge.textContent = esEntrada ? 'Compra / Entrada' : 'Salida / Merma';
-                        tdTipo.appendChild(badge);
+                if (!insumoId || !Number.isFinite(cantidad) || cantidad <= 0) {
+                    errorBox.textContent = "Selecciona un insumo y una cantidad mayor que cero.";
+                    errorBox.classList.remove("d-none");
+                    return;
+                }
 
-                        const tdElem = document.createElement('td');
-                        tdElem.textContent = mov.insumo;
+                let tipo = "entrada_compra";
+                let notas = "";
+                let costoUnitario = null;
 
-                        const tdCant = document.createElement('td');
-                        const signo = esEntrada ? '+' : '-';
-                        tdCant.textContent = `${signo}${mov.cantidad} ${mov.unidad || ''}`;
-
-                        const tdMotivo = document.createElement('td');
-                        tdMotivo.textContent = mov.motivo;
-
-                        tr.append(tdFecha, tdTipo, tdElem, tdCant, tdMotivo);
-                        tbodyMov.appendChild(tr);
-                    });
-                })
-                .catch(err => console.error('Error cargando movimientos:', err));
-
-            // 4. Lógica del Modal de Movimientos
-            const selectTipo = document.getElementById('select-tipo-movimiento');
-            const campoMerma = document.getElementById('campo-motivo-merma');
-            const inputMerma = document.getElementById('input-motivo-merma');
-            const campoCompra = document.getElementById('campo-costo-compra');
-            const inputCompra = document.getElementById('input-costo-compra');
-
-            selectTipo.addEventListener('change', () => {
-                const valor = selectTipo.value;
-                if (valor === 'merma') {
-                    campoMerma.classList.remove('d-none');
-                    inputMerma.setAttribute('required', 'required');
-                    campoCompra.classList.add('d-none');
-                    inputCompra.removeAttribute('required');
-                } else if (valor === 'compra') {
-                    campoCompra.classList.remove('d-none');
-                    inputCompra.setAttribute('required', 'required');
-                    campoMerma.classList.add('d-none');
-                    inputMerma.removeAttribute('required');
+                if (tipoUi === "compra") {
+                    const costo = Number.parseFloat(document.getElementById("input-costo-compra").value);
+                    if (!Number.isFinite(costo) || costo < 0) {
+                        errorBox.textContent = "Ingresa un costo unitario válido.";
+                        errorBox.classList.remove("d-none");
+                        return;
+                    }
+                    tipo = "entrada_compra";
+                    costoUnitario = costo;
+                    notas = "Compra";
+                } else if (tipoUi === "merma") {
+                    const motivo = motivoMermaTexto();
+                    if (!motivo) {
+                        errorBox.textContent = "Selecciona el motivo de la merma.";
+                        errorBox.classList.remove("d-none");
+                        return;
+                    }
+                    tipo = "merma";
+                    notas = `Merma: ${motivo}`;
                 } else {
-                    campoMerma.classList.add('d-none');
-                    inputMerma.removeAttribute('required');
-                    campoCompra.classList.add('d-none');
-                    inputCompra.removeAttribute('required');
+                    const direccion = document.getElementById("select-direccion-ajuste").value;
+                    const justificacion = document.getElementById("input-notas-ajuste").value.trim();
+                    if (!justificacion) {
+                        errorBox.textContent = "Escribe la justificación del ajuste.";
+                        errorBox.classList.remove("d-none");
+                        return;
+                    }
+                    tipo = direccion === "negativo" ? "ajuste_negativo" : "ajuste_positivo";
+                    notas = `Ajuste: ${justificacion}`;
+                }
+
+                const boton = e.target.querySelector('button[type="submit"]');
+                boton.disabled = true;
+                try {
+                    const payload = { tipo, cantidad, notas };
+                    if (costoUnitario !== null) payload.costo_unitario = costoUnitario;
+
+                    await apiFetch(`/insumos/${insumoId}/movimientos`, {
+                        method: "POST",
+                        body: JSON.stringify(payload)
+                    });
+
+                    bootstrap.Modal.getOrCreateInstance(document.getElementById("modalMovimiento")).hide();
+                    e.target.reset();
+                    aplicarReglasTipo();
+                    await cargarTodo();
+                    mostrarAlerta("Movimiento registrado y stock actualizado.");
+                } catch (error) {
+                    errorBox.textContent = error.message || "No se pudo registrar el movimiento.";
+                    errorBox.classList.remove("d-none");
+                } finally {
+                    boton.disabled = false;
                 }
             });
+
+            document.getElementById("form-insumo").addEventListener("submit", async (e) => {
+                e.preventDefault();
+                const errorBox = document.getElementById("insumo-error");
+                errorBox.classList.add("d-none");
+
+                const nombre = document.getElementById("insumo-nombre").value.trim();
+                const unidadId = document.getElementById("insumo-unidad").value;
+                const tipo = document.getElementById("insumo-tipo").value;
+                const minimo = Number.parseFloat(document.getElementById("insumo-minimo").value);
+
+                if (nombre.length < 2 || !unidadId || !Number.isFinite(minimo) || minimo < 0) {
+                    errorBox.textContent = "Completa nombre, unidad y un stock mínimo válido.";
+                    errorBox.classList.remove("d-none");
+                    return;
+                }
+
+                const boton = e.target.querySelector('button[type="submit"]');
+                boton.disabled = true;
+                try {
+                    await apiFetch("/insumos", {
+                        method: "POST",
+                        body: JSON.stringify({
+                            nombre,
+                            tipo,
+                            unidad_medida_id: Number(unidadId),
+                            stock_minimo: minimo
+                        })
+                    });
+
+                    bootstrap.Modal.getOrCreateInstance(document.getElementById("modalInsumo")).hide();
+                    e.target.reset();
+                    await cargarTodo();
+                    mostrarAlerta("Insumo creado. Registra una compra para cargar stock.");
+                } catch (error) {
+                    errorBox.textContent = error.message || "No se pudo crear el insumo.";
+                    errorBox.classList.remove("d-none");
+                } finally {
+                    boton.disabled = false;
+                }
+            });
+
+            cargarUnidades();
+            cargarTodo();
+            cargarProductosTerminados();
         });
     </script>
+     <!-- MODAL EMERGENTE: NUEVO INSUMO -->
+    <div class="modal fade" id="modalInsumo" tabindex="-1" aria-labelledby="modalInsumoLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header border-bottom">
+                    <h5 class="modal-title font-title fw-bold fs-6 mocca-u-b0166e" id="modalInsumoLabel">Nuevo Insumo</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <form id="form-insumo" novalidate>
+                    <div class="modal-body vstack gap-2 py-3">
+                        <div id="insumo-error" class="alert alert-danger d-none py-2 mb-0 small" role="alert"></div>
+                        <div>
+                            <label class="form-label fw-semibold small mb-1 mocca-u-b0166e" for="insumo-nombre">Nombre *</label>
+                            <input type="text" class="form-control form-control-mocca" id="insumo-nombre" maxlength="120" placeholder="Ej. Café en grano" required>
+                        </div>
+                        <div>
+                            <label class="form-label fw-semibold small mb-1 mocca-u-b0166e" for="insumo-tipo">Tipo *</label>
+                            <select class="form-select form-select-mocca" id="insumo-tipo" required>
+                                <option value="ingrediente" selected>Ingrediente</option>
+                                <option value="empaque">Empaque</option>
+                                <option value="otro">Otro</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="form-label fw-semibold small mb-1 mocca-u-b0166e" for="insumo-unidad">Unidad de medida *</label>
+                            <select class="form-select form-select-mocca" id="insumo-unidad" required>
+                                <option value="">Seleccionar unidad...</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="form-label fw-semibold small mb-1 mocca-u-b0166e" for="insumo-minimo">Stock mínimo *</label>
+                            <input type="number" step="0.001" min="0" value="0" class="form-control form-control-mocca" id="insumo-minimo" required>
+                        </div>
+                        <small class="text-muted">El stock inicial es 0; se carga registrando una compra (entrada) en el kárdex.</small>
+                    </div>
+                    <div class="modal-footer border-top py-2">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-mocca-primary btn-sm px-3">Crear insumo</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
 </body>
 </html>
