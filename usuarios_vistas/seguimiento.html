@@ -123,11 +123,11 @@
                         </div>
                         <div class="d-flex justify-content-between text-muted mocca-u-fb2a71">
                             <span>Envío a domicilio</span>
-                            <span id="seg-envio">$3.00</span>
+                            <span id="seg-envio">$0.00</span>
                         </div>
                         <div class="d-flex justify-content-between font-title fw-bold fs-6 pt-1 border-top mocca-u-b0166e">
                             <span>Total Pagado</span>
-                            <span id="seg-total">$3.00</span>
+                            <span id="seg-total">$0.00</span>
                         </div>
                     </div>
                 </div>
@@ -142,65 +142,154 @@
             <p class="small text-muted mb-0">&copy; 2026 Café Mocca · Pastelería y Bistro. Todos los derechos reservados.</p>
         </div>
     </footer>
-
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
+ <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="../js/config.js"></script>
+    <script src="../js/api.js"></script>
+    <script src="../js/adapters.js"></script>
     <script src="../js/carrito.js"></script>
-    <!-- Sincronización dinámica de la orden -->
     <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            const urlParams = new URLSearchParams(window.location.search);
-            const estadoParam = urlParams.get('estado');
+        const PASOS = ['recibido', 'en_preparacion', 'listo', 'entregado'];
 
-            if (estadoParam === 'cancelado') {
-                const badge = document.getElementById('order-status-badge');
+        function esc(texto) {
+            return String(texto ?? '')
+                .replaceAll('&', '&amp;')
+                .replaceAll('<', '&lt;')
+                .replaceAll('>', '&gt;')
+                .replaceAll('"', '&quot;')
+                .replaceAll("'", '&#39;');
+        }
+
+        function dinero(valor) {
+            return `$${(Number(valor) || 0).toFixed(2)}`;
+        }
+
+        function fechaCorta(iso) {
+            if (!iso) return '';
+            const fecha = new Date(iso);
+            if (Number.isNaN(fecha.getTime())) return '';
+            return fecha.toLocaleDateString('es-SV', { day: 'numeric', month: 'short', year: 'numeric' });
+        }
+
+        function pintarPasos(estadoCodigo, tipoEntrega) {
+            const card = document.getElementById('stepper-container-card');
+            const banner = document.getElementById('cancelled-banner');
+            const fill = document.getElementById('progress-fill');
+            const badge = document.getElementById('order-status-badge');
+            const items = Array.from(document.querySelectorAll('.step-item'));
+
+            if (estadoCodigo === 'cancelado') {
+                card.classList.add('d-none');
+                banner.classList.remove('d-none');
                 badge.textContent = 'Orden Cancelada';
                 badge.className = 'badge px-2 py-1 rounded-pill fw-semibold mb-1 badge-cancelled';
-                document.getElementById('cancelled-banner').classList.remove('d-none');
-                document.getElementById('stepper-container-card').classList.add('d-none');
-            }
-
-            // Cargamos los productos desde localStorage (o respaldamos con un ejemplo si viene directo)
-            const carrito = Carrito.leer();
-            const listaContainer = document.getElementById('seguimiento-items-list');
-
-            if (carrito.length === 0) {
-                listaContainer.innerHTML = `
-                    <div class="text-center text-muted py-3 small">
-                        No hay una orden activa reciente en este momento. <br>
-                        <a href="catalogo.html" class="btn btn-mocca-secondary btn-sm mt-2 px-3">Ir al Catálogo</a>
-                    </div>
-                `;
-                document.getElementById('seg-subtotal').textContent = '$0.00';
-                document.getElementById('seg-envio').textContent = '$0.00';
-                document.getElementById('seg-total').textContent = '$0.00';
                 return;
             }
 
-            let subtotal = 0;
-            let html = '';
+            card.classList.remove('d-none');
+            banner.classList.add('d-none');
 
-            carrito.forEach(item => {
-                const totalItem = Carrito.totalLinea(item);
-                subtotal += totalItem;
-                html += `
-                    <div class="d-flex justify-content-between align-items-center py-1 border-bottom mocca-u-e7992d">
-                        <div>
-                            <h6 class="mb-0 fw-semibold mocca-u-0ed0a1">${item.nombre}</h6>
-                            <small class="text-muted">Cantidad: ${item.cantidad} ($${item.precio_unitario.toFixed(2)} c/u)</small>
-                        </div>
-                        <span class="fw-semibold mocca-u-b0166e">$${totalItem.toFixed(2)}</span>
-                    </div>
-                `;
+            const etiquetaTercerPaso = items[2]?.querySelector('span');
+            if (etiquetaTercerPaso) {
+                etiquetaTercerPaso.textContent = tipoEntrega === 'recoger' ? 'Listo' : 'En Camino';
+            }
+
+            const indice = PASOS.indexOf(estadoCodigo);
+            const actual = indice < 0 ? 0 : indice;
+
+            items.forEach((item, i) => {
+                item.classList.remove('completed', 'active');
+                if (i < actual) item.classList.add('completed');
+                if (i === actual && estadoCodigo !== 'entregado') item.classList.add('active');
             });
 
-            listaContainer.innerHTML = html;
-            const envio = 3.00;
-            const total = subtotal + envio;
+            if (estadoCodigo === 'entregado') {
+                items.forEach((item) => item.classList.add('completed'));
+                fill.style.width = '100%';
+            } else {
+                fill.style.width = `${(actual / (items.length - 1)) * 100}%`;
+            }
+        }
 
-            document.getElementById('seg-subtotal').textContent = `$${subtotal.toFixed(2)}`;
-            document.getElementById('seg-envio').textContent = `$${envio.toFixed(2)}`;
-            document.getElementById('seg-total').textContent = `$${total.toFixed(2)}`;
+        function mostrarVacio(contenedor) {
+            contenedor.innerHTML = `
+                <div class="text-center text-muted py-3 small">
+                    No tienes pedidos todavía. <br>
+                    <a href="catalogo.html" class="btn btn-mocca-secondary btn-sm mt-2 px-3">Ir al Catálogo</a>
+                </div>
+            `;
+            document.querySelector('h1').textContent = 'Sin pedidos';
+            document.querySelector('h1').nextElementSibling.textContent = '';
+            document.getElementById('stepper-container-card').classList.add('d-none');
+            document.getElementById('seg-subtotal').textContent = '$0.00';
+            document.getElementById('seg-envio').textContent = '$0.00';
+            document.getElementById('seg-total').textContent = '$0.00';
+        }
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            const listaContainer = document.getElementById('seguimiento-items-list');
+            const params = new URLSearchParams(window.location.search);
+            const pedidoId = params.get('pedido');
+
+            try {
+                const crudo = pedidoId
+                    ? await apiFetch(`/pedidos/${pedidoId}`)
+                    : (await apiFetch('/pedidos/mios'))[0];
+
+                if (!crudo) {
+                    mostrarVacio(listaContainer);
+                    return;
+                }
+
+                const pedido = adaptarPedido(crudo);
+                const badge = document.getElementById('order-status-badge');
+                const titulo = document.querySelector('h1');
+                const meta = titulo.nextElementSibling;
+
+                badge.textContent = pedido.estado;
+                badge.className = 'badge px-2 py-1 rounded-pill fw-semibold mb-1 mocca-u-778e1b';
+                titulo.textContent = `Pedido ${pedido.codigo}`;
+
+                const entrega = crudo.fecha_entrega_programada
+                    ? `${pedido.tipo_entrega} · Programada: ${fechaCorta(crudo.fecha_entrega_programada)}`
+                    : pedido.tipo_entrega;
+                meta.textContent = `${fechaCorta(crudo.fecha)} — ${entrega} · ${pedido.metodo_pago}`;
+
+                pintarPasos(pedido.estado_codigo, crudo.tipo_entrega);
+
+                listaContainer.innerHTML = (crudo.detalles || []).map((d) => {
+                    const nombre = d.producto?.nombre || 'Producto';
+                    const pers = d.personalizacion;
+                    let extra = '';
+                    if (pers?.dedicatoria) {
+                        extra += `<div class="small text-muted">Dedicatoria: ${esc(pers.dedicatoria)}</div>`;
+                    }
+                    if (pers?.notas) {
+                        extra += `<div class="small text-muted">Notas: ${esc(pers.notas)}</div>`;
+                    }
+
+                    return `
+                        <div class="d-flex justify-content-between align-items-center py-1 border-bottom mocca-u-e7992d">
+                            <div>
+                                <h6 class="mb-0 fw-semibold mocca-u-0ed0a1">${esc(nombre)}</h6>
+                                <small class="text-muted">Cantidad: ${d.cantidad} (${dinero(d.precio_aplicado)} c/u)</small>
+                                ${extra}
+                            </div>
+                            <span class="fw-semibold mocca-u-b0166e">${dinero(d.subtotal_linea)}</span>
+                        </div>
+                    `;
+                }).join('');
+
+                document.getElementById('seg-subtotal').textContent = dinero(crudo.subtotal);
+                document.getElementById('seg-envio').textContent = dinero(crudo.costo_envio);
+                document.getElementById('seg-total').textContent = dinero(crudo.total);
+            } catch (error) {
+                if (error.status === 401) return;
+                listaContainer.innerHTML = `<div class="text-center text-muted py-3 small">${esc(error.message || 'No se pudo cargar el pedido.')}</div>`;
+                document.getElementById('stepper-container-card').classList.add('d-none');
+            }
         });
     </script>
+   
 </body>
 </html>
