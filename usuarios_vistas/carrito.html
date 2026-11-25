@@ -81,7 +81,7 @@
                         </div>
                         <div class="d-flex justify-content-between small text-muted">
                             <span>Envío estimado</span>
-                            <span id="cart-envio">$2.50</span>
+                            <span id="cart-envio">-</span>
                         </div>
                         <div class="d-flex justify-content-between font-title fw-bold fs-5 pt-2 border-top mocca-u-b0166e">
                             <span>Total</span>
@@ -113,12 +113,26 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 
     <!-- Script personalizado para manejar el carrito -->
+     <script src="../js/config.js"></script>
+     <script src="../js/api.js"></script>
+     <script src="../js/carrito.js"></script>
      <script src="../js/carrito.js"></script>
 <script>
     function esc(valor) {
         return String(valor ?? "").replace(/[&<>"']/g, (c) => ({
             "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
         }[c]));
+    }
+    let costoEnvioDomicilio = null;
+
+    async function cargarCostoEnvio() {
+        try {
+            const datos = await apiFetch('/configuracion/costo-envio');
+            const valor = Number(datos.costo_envio_domicilio);
+            costoEnvioDomicilio = Number.isFinite(valor) ? valor : null;
+        } catch {
+            costoEnvioDomicilio = null;
+        }
     }
 
     function renderCart() {
@@ -133,6 +147,7 @@
                     <a href="catalogo.html" class="btn btn-mocca-secondary btn-sm px-4">Explorar Menú</a>
                 </div>`;
             document.getElementById('cart-subtotal').textContent = '$0.00';
+            document.getElementById('cart-envio').textContent = '-';
             document.getElementById('cart-total').textContent = '$0.00';
             boton.classList.add('disabled');
             boton.setAttribute('aria-disabled', 'true');
@@ -174,7 +189,9 @@
         });
 
         contenedor.innerHTML = html;
-        const envio = 2.50;
+        const envio = costoEnvioDomicilio ?? 0;
+        document.getElementById('cart-envio').textContent =
+            costoEnvioDomicilio === null ? '—' : `$${envio.toFixed(2)}`;
         document.getElementById('cart-subtotal').textContent = `$${subtotal.toFixed(2)}`;
         document.getElementById('cart-total').textContent = `$${(subtotal + envio).toFixed(2)}`;
         boton.classList.remove('disabled');
@@ -197,7 +214,10 @@
         renderCart();
     });
 
-    document.addEventListener('DOMContentLoaded', renderCart);
+    document.addEventListener('DOMContentLoaded', async () => {
+        await cargarCostoEnvio();
+        renderCart();
+    });
 </script>
 </body>
 </html>

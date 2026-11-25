@@ -169,6 +169,9 @@ class UnidadMedidaOut(BaseModel):
     class Config:
         from_attributes = True
 
+class CostoEnvioOut(BaseModel):
+    costo_envio_domicilio: Decimal
+
 # ---------- Pedidos ----------
 
 class PersonalizacionOpcionCreate(BaseModel):

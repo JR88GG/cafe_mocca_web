@@ -164,7 +164,7 @@
     <script src="../js/api.js"></script>
     <script src="../js/carrito.js"></script>
     <script>
-        const COSTO_ENVIO_MOSTRADO = 2.50;
+        let costoEnvioDomicilio = null;
         const MAPA_PAGO = { efectivo: 1, transferencia: 2, pos: 3 };
         let subtotalGlobal = 0;
 
@@ -190,12 +190,23 @@
             const radio = document.querySelector('input[name="metodoPago"]:checked');
             return MAPA_PAGO[radio?.value] || 1;
         }
+        async function cargarCostoEnvio() {
+            try {
+                const datos = await apiFetch('/configuracion/costo-envio');
+                const valor = Number(datos.costo_envio_domicilio);
+                costoEnvioDomicilio = Number.isFinite(valor) ? valor : null;
+            } catch {
+                costoEnvioDomicilio = null;
+            }
+        }
 
         function actualizarTotales() {
             const esDomicilio = radioDomicilio.checked;
-            const envioActual = esDomicilio ? COSTO_ENVIO_MOSTRADO : 0.00;
+            const envioConocido = costoEnvioDomicilio !== null;
+            const envioActual = esDomicilio && envioConocido ? costoEnvioDomicilio : 0.00;
 
-            document.getElementById('checkout-envio').textContent = `$${envioActual.toFixed(2)}`;
+            document.getElementById('checkout-envio').textContent =
+                esDomicilio && !envioConocido ? '—' : `$${envioActual.toFixed(2)}`;
             document.getElementById('checkout-total').textContent = `$${(subtotalGlobal + envioActual).toFixed(2)}`;
 
             if (esDomicilio) {
@@ -251,14 +262,15 @@
             actualizarTotales();
         }
 
-        function construirDetalles(carrito) {
+            function construirDetalles(carrito) {
             return carrito.map((item) => {
                 const detalle = {
                     producto_id: item.producto_id,
                     cantidad: item.cantidad
                 };
 
-                 if (pers) {
+                const pers = item.personalizacion;
+                if (pers) {
                     const personalizacion = {
                         dedicatoria: (pers.mensaje || '').trim() || null,
                         notas: (pers.notas || '').trim() || null
@@ -278,7 +290,10 @@
             });
         }
 
-        document.addEventListener('DOMContentLoaded', cargarResumenCheckout);
+        document.addEventListener('DOMContentLoaded', async () => {
+            await cargarCostoEnvio();
+            cargarResumenCheckout();
+        });
 
         document.getElementById('form-checkout').addEventListener('submit', async (e) => {
             e.preventDefault();

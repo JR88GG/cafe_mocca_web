@@ -693,6 +693,7 @@ const MoccaUI = {
     const selectEstado = document.getElementById("pedidos-filtro-estado");
     if (!tbody) return;
     let pedidosLista = [];
+    const pedidosCrudosPorId = new Map();
 
     const CODIGO_ESTADO = {
       Recibido: "recibido",
@@ -751,7 +752,17 @@ const MoccaUI = {
         tdCli.appendChild(divTel);
 
         const tdDet = document.createElement("td");
-        tdDet.textContent = ped.detalle_resumen;
+        const resumenDetalle = document.createElement("div");
+        resumenDetalle.textContent = ped.detalle_resumen;
+        const btnDetalle = document.createElement("button");
+        btnDetalle.type = "button";
+        btnDetalle.className = "btn btn-link btn-sm p-0 mt-1";
+        btnDetalle.textContent = "Ver detalle";
+        btnDetalle.addEventListener("click", () => {
+          const crudo = pedidosCrudosPorId.get(ped.id);
+          if (crudo) this.abrirDetallePedido(crudo);
+        });
+        tdDet.append(resumenDetalle, btnDetalle);
 
         const tdEnt = document.createElement("td");
         const divTipo = document.createElement("div");
@@ -801,6 +812,7 @@ const MoccaUI = {
             pedidosLista = pedidosLista.map((p) =>
               p.id === ped.id ? adaptarPedido(actualizado) : p
             );
+            pedidosCrudosPorId.set(actualizado.id, actualizado);
             renderizarTabla();
             this.mostrarAviso(
               `${ped.codigo}: estado actualizado a "${ESTADOS_PEDIDO[nuevoCodigo] || selectCambiar.value}".`
@@ -824,9 +836,10 @@ const MoccaUI = {
         tbody.appendChild(tr);
       });
     };
-
-    try {
-      pedidosLista = (await this.cargarDatos("/pedidos")).map(adaptarPedido);
+      try {
+      const crudos = await this.cargarDatos("/pedidos");
+      crudos.forEach((p) => pedidosCrudosPorId.set(p.id, p));
+      pedidosLista = crudos.map(adaptarPedido);
       renderizarTabla();
       if (inputBuscar) inputBuscar.addEventListener("input", renderizarTabla);
       if (selectEstado) selectEstado.addEventListener("change", renderizarTabla);
@@ -840,6 +853,119 @@ const MoccaUI = {
       tr.appendChild(td);
       tbody.appendChild(tr);
     }
+  },
+  abrirDetallePedido(pedido) {
+    const body = document.getElementById("pedido-detalle-body");
+    const titulo = document.getElementById("modalDetallePedidoLabel");
+    if (!body || !pedido) return;
+
+    const codigo = `#MOC-${String(pedido.id).padStart(4, "0")}`;
+    if (titulo) titulo.textContent = `Detalle del pedido ${codigo}`;
+    body.replaceChildren();
+
+    const agregarDato = (etiqueta, valor) => {
+      if (valor === null || valor === undefined || valor === "") return;
+      const p = document.createElement("p");
+      p.className = "small mb-1";
+      const strong = document.createElement("strong");
+      strong.textContent = `${etiqueta}: `;
+      p.append(strong, document.createTextNode(String(valor)));
+      body.appendChild(p);
+    };
+
+    agregarDato("Cliente", pedido.contacto_nombre);
+    agregarDato("Teléfono", pedido.contacto_telefono);
+    agregarDato(
+      "Entrega",
+      pedido.tipo_entrega === "domicilio"
+        ? `Domicilio — ${pedido.direccion_entrega || "sin dirección"}`
+        : "Retiro en local"
+    );
+    agregarDato(
+      "Fecha programada",
+      pedido.fecha_entrega_programada
+        ? this.formatearFechaSV(pedido.fecha_entrega_programada)
+        : ""
+    );
+    agregarDato("Pago", pedido.metodo_pago?.nombre || "");
+    agregarDato("Notas del pedido", pedido.notas || "");
+
+    const separador = document.createElement("hr");
+    separador.className = "my-2";
+    body.appendChild(separador);
+
+    const lista = document.createElement("div");
+    lista.className = "vstack gap-2";
+
+    (pedido.detalles || []).forEach((detalle) => {
+      const card = document.createElement("div");
+      card.className = "border rounded-3 p-2";
+
+      const encabezado = document.createElement("div");
+      encabezado.className = "d-flex justify-content-between align-items-start gap-2";
+      const nombre = document.createElement("strong");
+      nombre.textContent = `${detalle.producto?.nombre || `Producto #${detalle.producto_id}`} × ${detalle.cantidad}`;
+      const subtotal = document.createElement("span");
+      subtotal.className = "fw-semibold";
+      subtotal.textContent = this.formatearMoneda(detalle.subtotal_linea);
+      encabezado.append(nombre, subtotal);
+      card.appendChild(encabezado);
+
+      const precio = document.createElement("div");
+      precio.className = "small texto-suave";
+      precio.textContent =
+        `Precio base: ${this.formatearMoneda(detalle.precio_aplicado)} · ` +
+        `Recargo: ${this.formatearMoneda(detalle.recargo_personalizacion)}`;
+      card.appendChild(precio);
+
+      const pers = detalle.personalizacion;
+      if (pers) {
+        if (Array.isArray(pers.opciones) && pers.opciones.length > 0) {
+          const ul = document.createElement("ul");
+          ul.className = "small mb-1 ps-3";
+          pers.opciones.forEach((item) => {
+            const li = document.createElement("li");
+            const nombreOpcion = item.opcion?.nombre || `Opción #${item.opcion_id}`;
+            li.textContent = `${nombreOpcion} (+${this.formatearMoneda(item.recargo_aplicado)})`;
+            ul.appendChild(li);
+          });
+          card.appendChild(ul);
+        }
+        if (pers.dedicatoria) {
+          const p = document.createElement("p");
+          p.className = "small mb-1";
+          const strong = document.createElement("strong");
+          strong.textContent = "Dedicatoria: ";
+          p.append(strong, document.createTextNode(pers.dedicatoria));
+          card.appendChild(p);
+        }
+        if (pers.notas) {
+          const p = document.createElement("p");
+          p.className = "small mb-0";
+          const strong = document.createElement("strong");
+          strong.textContent = "Notas de personalización: ";
+          p.append(strong, document.createTextNode(pers.notas));
+          card.appendChild(p);
+        }
+      }
+
+      lista.appendChild(card);
+    });
+
+    body.appendChild(lista);
+
+    const resumen = document.createElement("div");
+    resumen.className = "d-flex justify-content-between border-top mt-3 pt-2 fw-bold";
+    const etiquetaTotal = document.createElement("span");
+    etiquetaTotal.textContent = "Total del pedido";
+    const total = document.createElement("span");
+    total.textContent = this.formatearMoneda(pedido.total);
+    resumen.append(etiquetaTotal, total);
+    body.appendChild(resumen);
+
+    bootstrap.Modal.getOrCreateInstance(
+      document.getElementById("modalDetallePedido")
+    ).show();
   },
 
    async inicializarAdminCatalogo() {

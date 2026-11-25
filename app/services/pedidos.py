@@ -10,16 +10,14 @@ Reglas:
 """
 
 from datetime import datetime, timedelta, timezone
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 
 from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
-
 from app import models, schemas
+from app.services import configuracion as configuracion_service
 
-CLAVE_ENVIO = "costo_envio_domicilio"
-ENVIO_POR_DEFECTO = Decimal("2.50")
 TRANSICIONES_ESTADO = {
     models.EstadoPedido.recibido: {
         models.EstadoPedido.en_preparacion,
@@ -41,22 +39,8 @@ def _ahora() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def _como_utc(fecha: datetime) -> datetime:
+def _como_utc(fecha: datetime) -> datetime: 
     return fecha if fecha.tzinfo else fecha.replace(tzinfo=timezone.utc)
-
-
-def _costo_envio(db: Session) -> Decimal:
-    fila = (
-        db.query(models.Configuracion)
-        .filter(models.Configuracion.clave == CLAVE_ENVIO)
-        .first()
-    )
-    if not fila:
-        return ENVIO_POR_DEFECTO
-    try:
-        return Decimal(fila.valor)
-    except (InvalidOperation, ValueError):
-        return ENVIO_POR_DEFECTO
 
 
 def _consulta_con_relaciones(db: Session):
@@ -111,7 +95,7 @@ def crear_pedido(
             )
 
         costo_envio = (
-            _costo_envio(db)
+            configuracion_service.obtener_costo_envio(db)
             if tipo_entrega == models.TipoEntrega.domicilio
             else Decimal("0.00")
         )

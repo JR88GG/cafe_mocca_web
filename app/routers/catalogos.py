@@ -6,6 +6,7 @@ pago y unidades. Solo lectura; no tocan el esquema.
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.services import configuracion as configuracion_service
 from app import models, schemas
 from app.database import get_db
 
@@ -70,3 +71,9 @@ def listar_metodos_pago(db: Session = Depends(get_db)):
 @router.get("/unidades", response_model=list[schemas.UnidadMedidaOut])
 def listar_unidades(db: Session = Depends(get_db)):
     return db.query(models.UnidadMedida).order_by(models.UnidadMedida.id).all()
+
+@router.get("/configuracion/costo-envio", response_model=schemas.CostoEnvioOut)
+def obtener_costo_envio(db: Session = Depends(get_db)):
+    return {
+        "costo_envio_domicilio": configuracion_service.obtener_costo_envio(db)
+    }
