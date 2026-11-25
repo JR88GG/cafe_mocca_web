@@ -35,3 +35,4 @@ el navegador (documentación interactiva automática de FastAPI).
 
 Productos, Inventario, Pedidos, Personalización, Historial de ventas,
 Sugerencias de IA, y el módulo de IA en sí.
+
