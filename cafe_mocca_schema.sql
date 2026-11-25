@@ -1,4 +1,4 @@
--- =====================================================================
+ -- =====================================================================
 --  Café Mocca — Pastelería y Bistro · Usulután, El Salvador
 --  Esquema de base de datos v2 · PostgreSQL 12 o superior
 --
