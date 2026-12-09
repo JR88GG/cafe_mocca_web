@@ -6,7 +6,7 @@ exige JWT de admin. La lógica vive en app/services/inventario.py.
 """
 
 from fastapi import APIRouter, Depends, status
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session
 
 from app import models, schemas
 from app.database import get_db
@@ -21,12 +21,7 @@ def listar_inventario(
     db: Session = Depends(get_db),
     admin: models.Usuario = Depends(get_current_admin),
 ):
-    return (
-        db.query(models.InventarioProducto)
-        .options(joinedload(models.InventarioProducto.producto))
-        .order_by(models.InventarioProducto.producto_id)
-        .all()
-    )
+    return inventario_service.listar_inventario(db)
 
 
 @router.post(

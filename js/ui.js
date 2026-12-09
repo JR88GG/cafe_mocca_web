@@ -627,18 +627,113 @@ const MoccaUI = {
   async inicializarAdminDashboard() {
     const tbody = document.getElementById("dashboard-pedidos-tbody");
     const kpiAlertas = document.getElementById("kpi-inventario-bajo");
+    const kpiVentas = document.getElementById("kpi-ventas-hoy");
+    const kpiDelta = document.getElementById("kpi-ventas-delta");
+    const kpiPendientes = document.getElementById("kpi-pedidos-pendientes");
+    const kpiPendientesDetalle = document.getElementById("kpi-pedidos-detalle");
+    const chart = document.getElementById("ventas-semana-chart");
+    const totalSemana = document.getElementById("ventas-semana-total");
     if (!tbody) return;
 
+    const mismoDia = (a, b) =>
+      a.getFullYear() === b.getFullYear() &&
+      a.getMonth() === b.getMonth() &&
+      a.getDate() === b.getDate();
+
+    const sumar = (lista) => lista.reduce((total, p) => total + p.total, 0);
+
     try {
-       const [pedidosCrudos, insumos] = await Promise.all([
+      const [pedidosCrudos, insumos] = await Promise.all([
         this.cargarDatos("/pedidos", "data/pedidos.json", true),
         this.cargarDatos("/insumos", "data/insumos.json", true)
       ]);
       const pedidos = pedidosCrudos.map(adaptarPedido);
+      const noCancelados = pedidos.filter((p) => p.estado_codigo !== "cancelado");
+      const hoy = new Date();
+      const ayer = new Date(hoy);
+      ayer.setDate(hoy.getDate() - 1);
+
+      const ventasHoy = sumar(
+        noCancelados.filter((p) => mismoDia(new Date(p.fecha), hoy))
+      );
+      const ventasAyer = sumar(
+        noCancelados.filter((p) => mismoDia(new Date(p.fecha), ayer))
+      );
+
+      if (kpiVentas) kpiVentas.textContent = this.formatearMoneda(ventasHoy);
+
+      if (kpiDelta) {
+        if (ventasAyer > 0) {
+          const variacion = ((ventasHoy - ventasAyer) / ventasAyer) * 100;
+          kpiDelta.textContent = `${variacion >= 0 ? "+" : ""}${variacion.toFixed(0)}% vs. ayer`;
+          kpiDelta.className = `mocca-badge ${variacion >= 0 ? "mocca-badge-ok" : "mocca-badge-error"}`;
+        } else {
+          kpiDelta.textContent = ventasHoy > 0 ? "Sin ventas ayer" : "—";
+          kpiDelta.className = "mocca-badge mocca-badge-neutro";
+        }
+      }
+
+      const pendientes = noCancelados.filter((p) =>
+        ["recibido", "en_preparacion", "listo"].includes(p.estado_codigo)
+      );
+      const enPreparacion = pendientes.filter(
+        (p) => p.estado_codigo === "en_preparacion"
+      ).length;
+      const listos = pendientes.filter((p) => p.estado_codigo === "listo").length;
+
+      if (kpiPendientes) {
+        kpiPendientes.textContent = `${pendientes.length} ${pendientes.length === 1 ? "pedido" : "pedidos"}`;
+      }
+      if (kpiPendientesDetalle) {
+        kpiPendientesDetalle.textContent = `${enPreparacion} en preparación · ${listos} listos para entregar`;
+      }
 
       const bajos = insumos.filter((i) => i.estado === "Bajo" || i.estado === "Sin stock");
       if (kpiAlertas) {
-        kpiAlertas.textContent = `${bajos.length} alertas activas`;
+        kpiAlertas.textContent = `${bajos.length} ${bajos.length === 1 ? "alerta activa" : "alertas activas"}`;
+      }
+
+      if (chart) {
+        const dias = [];
+        for (let i = 6; i >= 0; i -= 1) {
+          const dia = new Date(hoy);
+          dia.setDate(hoy.getDate() - i);
+          dias.push(dia);
+        }
+        const totales = dias.map((dia) =>
+          sumar(noCancelados.filter((p) => mismoDia(new Date(p.fecha), dia)))
+        );
+        const maximo = Math.max(...totales, 0);
+        const totalPeriodo = totales.reduce((a, b) => a + b, 0);
+
+        chart.replaceChildren();
+        dias.forEach((dia, indice) => {
+          const total = totales[indice];
+          const columna = document.createElement("div");
+          columna.className = "mocca-chart-col";
+
+          const contenedorBarra = document.createElement("div");
+          contenedorBarra.className = "mocca-chart-bar-wrap";
+          const barra = document.createElement("div");
+          barra.className = "mocca-chart-bar";
+          barra.style.height = maximo > 0
+            ? `${Math.max((total / maximo) * 100, total > 0 ? 4 : 2)}%`
+            : "3%";
+          barra.title = `${dia.toLocaleDateString("es-SV", { weekday: "long", day: "numeric", month: "short" })}: ${this.formatearMoneda(total)}`;
+          contenedorBarra.appendChild(barra);
+
+          const etiqueta = document.createElement("span");
+          etiqueta.className = "mocca-chart-label";
+          etiqueta.textContent = dia.toLocaleDateString("es-SV", { weekday: "short" });
+
+          columna.append(contenedorBarra, etiqueta);
+          chart.appendChild(columna);
+        });
+        chart.setAttribute(
+          "aria-label",
+          `Ventas de los últimos 7 días: ${this.formatearMoneda(totalPeriodo)}`
+        );
+        if (totalSemana) totalSemana.textContent = this.formatearMoneda(totalPeriodo);
       }
 
       tbody.replaceChildren();
@@ -676,6 +771,23 @@ const MoccaUI = {
         tbody.appendChild(tr);
       });
     } catch {
+      [kpiVentas, kpiPendientes, kpiAlertas].forEach((el) => {
+        if (el) el.textContent = "—";
+      });
+      if (kpiDelta) {
+        kpiDelta.textContent = "—";
+        kpiDelta.className = "mocca-badge mocca-badge-neutro";
+      }
+      if (kpiPendientesDetalle) kpiPendientesDetalle.textContent = "—";
+      if (chart) {
+        chart.replaceChildren();
+        const mensaje = document.createElement("p");
+        mensaje.className = "text-center texto-suave small mb-0 w-100";
+        mensaje.textContent = "No se pudieron cargar las ventas.";
+        chart.appendChild(mensaje);
+      }
+      if (totalSemana) totalSemana.textContent = this.formatearMoneda(0);
+
       tbody.replaceChildren();
       const tr = document.createElement("tr");
       const td = document.createElement("td");
@@ -691,6 +803,7 @@ const MoccaUI = {
     const tbody = document.getElementById("admin-pedidos-tbody");
     const inputBuscar = document.getElementById("pedidos-buscar");
     const selectEstado = document.getElementById("pedidos-filtro-estado");
+    const selectFecha = document.getElementById("pedidos-filtro-fecha");
     if (!tbody) return;
     let pedidosLista = [];
     const pedidosCrudosPorId = new Map();
@@ -703,18 +816,42 @@ const MoccaUI = {
       Cancelado: "cancelado"
     };
 
-    const renderizarTabla = () => {
+    const inicioPeriodo = (periodo) => {
+      const ahora = new Date();
+      if (periodo === "hoy") {
+        return new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate());
+      }
+      if (periodo === "semana") {
+        const inicio = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate());
+        inicio.setDate(inicio.getDate() - 6);
+        return inicio;
+      }
+      if (periodo === "mes") {
+        return new Date(ahora.getFullYear(), ahora.getMonth(), 1);
+      }
+      return null;
+    };
+
+    const obtenerFiltrados = () => {
       const q = inputBuscar ? inputBuscar.value.trim().toLowerCase() : "";
       const est = selectEstado ? selectEstado.value : "Todos";
+      const desde = inicioPeriodo(selectFecha ? selectFecha.value : "todos");
 
-      const filtrados = pedidosLista.filter((p) => {
+      return pedidosLista.filter((p) => {
         const coincideEstado = est === "Todos" || p.estado === est;
         const coincideTexto =
           p.codigo.toLowerCase().includes(q) ||
           p.cliente_nombre.toLowerCase().includes(q) ||
           p.cliente_telefono.toLowerCase().includes(q);
-        return coincideEstado && coincideTexto;
+        const fecha = new Date(p.fecha);
+        const coincidePeriodo =
+          !desde || (!Number.isNaN(fecha.getTime()) && fecha >= desde);
+        return coincideEstado && coincideTexto && coincidePeriodo;
       });
+    };
+
+    const renderizarTabla = () => {
+      const filtrados = obtenerFiltrados();
 
       tbody.replaceChildren();
       if (filtrados.length === 0) {
@@ -836,20 +973,83 @@ const MoccaUI = {
         tbody.appendChild(tr);
       });
     };
-      try {
+
+    const escaparCsv = (valor) => {
+      let texto = String(valor ?? "");
+      if (/^[=+\-@]/.test(texto)) texto = `'${texto}`;
+      if (/[",\r\n]/.test(texto)) texto = `"${texto.replace(/"/g, '""')}"`;
+      return texto;
+    };
+
+    const exportarCsv = () => {
+      const pedidos = obtenerFiltrados();
+      if (pedidos.length === 0) {
+        this.mostrarAviso("No hay pedidos para exportar con los filtros actuales.");
+        return;
+      }
+
+      const filas = [
+        ["Codigo", "Fecha", "Cliente", "Telefono", "Entrega", "Pago", "Total (USD)", "Estado"],
+        ...pedidos.map((p) => [
+          p.codigo,
+          this.formatearFechaSV(p.fecha),
+          p.cliente_nombre,
+          p.cliente_telefono,
+          p.tipo_entrega,
+          p.metodo_pago,
+          Number(p.total).toFixed(2),
+          p.estado
+        ])
+      ];
+      const csv = filas
+        .map((fila) => fila.map(escaparCsv).join(","))
+        .join("\r\n");
+      const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const enlace = document.createElement("a");
+      enlace.href = url;
+      const hoy = new Date();
+      const marca = [
+        hoy.getFullYear(),
+        String(hoy.getMonth() + 1).padStart(2, "0"),
+        String(hoy.getDate()).padStart(2, "0")
+      ].join("-");
+      enlace.download = `pedidos-cafe-mocca-${marca}.csv`;
+      document.body.appendChild(enlace);
+      enlace.click();
+      enlace.remove();
+      URL.revokeObjectURL(url);
+      this.mostrarAviso(`Se exportaron ${pedidos.length} pedidos a CSV.`);
+    };
+
+    const btnExportar = document.getElementById("btn-exportar-pedidos");
+    if (btnExportar) btnExportar.addEventListener("click", exportarCsv);
+
+    try {
       const crudos = await this.cargarDatos("/pedidos");
       crudos.forEach((p) => pedidosCrudosPorId.set(p.id, p));
       pedidosLista = crudos.map(adaptarPedido);
       renderizarTabla();
       if (inputBuscar) inputBuscar.addEventListener("input", renderizarTabla);
       if (selectEstado) selectEstado.addEventListener("change", renderizarTabla);
+      if (selectFecha) selectFecha.addEventListener("change", renderizarTabla);
     } catch (error) {
       tbody.replaceChildren();
       const tr = document.createElement("tr");
       const td = document.createElement("td");
       td.colSpan = 7;
       td.className = "text-center texto-suave py-4";
-      td.textContent = error.message || "No se pudieron cargar los pedidos.";
+      const contenedor = document.createElement("div");
+      contenedor.className = "d-flex flex-column align-items-center gap-2";
+      const mensaje = document.createElement("span");
+      mensaje.textContent = error.message || "No se pudieron cargar los pedidos.";
+      const btnReintentar = document.createElement("button");
+      btnReintentar.type = "button";
+      btnReintentar.className = "btn btn-outline-secondary btn-sm";
+      btnReintentar.textContent = "Reintentar";
+      btnReintentar.addEventListener("click", () => this.inicializarAdminPedidos());
+      contenedor.append(mensaje, btnReintentar);
+      td.appendChild(contenedor);
       tr.appendChild(td);
       tbody.appendChild(tr);
     }
@@ -981,6 +1181,169 @@ const MoccaUI = {
     const tbodyReceta = document.getElementById("receta-tbody");
     if (!tbody) return;
 
+    let recetaProductoId = null;
+
+    const renderReceta = (receta) => {
+      const titulo = document.getElementById("receta-titulo");
+      const subtitulo = document.getElementById("receta-subtitulo");
+      const inputCosto = document.getElementById("readonly-costo");
+      const inputPrecio = document.getElementById("readonly-precio");
+      const inputMargen = document.getElementById("readonly-margen");
+
+      tbodyReceta.replaceChildren();
+
+      if (!receta || !receta.insumos || receta.insumos.length === 0) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 5;
+        td.className = "text-center py-3 texto-suave";
+        td.textContent = receta
+          ? "La receta aún no tiene insumos. Agrega el primero."
+          : "Selecciona un producto para ver su receta.";
+        tr.appendChild(td);
+        tbodyReceta.appendChild(tr);
+      } else {
+        receta.insumos.forEach((linea) => {
+          const tr = document.createElement("tr");
+
+          const tdInsumo = document.createElement("td");
+          tdInsumo.textContent = linea.insumo
+            ? linea.insumo.nombre
+            : `Insumo #${linea.insumo_id}`;
+
+          const tdCantidad = document.createElement("td");
+          tdCantidad.textContent = String(Number(linea.cantidad));
+
+          const tdUnidad = document.createElement("td");
+          tdUnidad.textContent = linea.unidad ? linea.unidad.codigo : "—";
+
+          const factorReceta = Number(linea.unidad?.factor_a_base || 1);
+          const factorInsumo = Number(linea.insumo?.unidad?.factor_a_base || 1);
+          const costoInsumo = Number(linea.insumo?.costo_promedio || 0);
+          const costoLinea =
+            factorInsumo > 0
+              ? (Number(linea.cantidad) * factorReceta / factorInsumo) * costoInsumo
+              : 0;
+          const tdCosto = document.createElement("td");
+          tdCosto.className = "fw-semibold";
+          tdCosto.textContent = this.formatearMoneda(costoLinea);
+
+          const tdAcciones = document.createElement("td");
+          const btnQuitar = document.createElement("button");
+          btnQuitar.type = "button";
+          btnQuitar.className = "btn btn-sm btn-outline-danger";
+          btnQuitar.textContent = "Quitar";
+          btnQuitar.addEventListener("click", async () => {
+            btnQuitar.disabled = true;
+            try {
+              const actualizada = await apiFetch(
+                `/recetas/${receta.producto_id}/insumos/${linea.insumo_id}`,
+                { method: "DELETE" }
+              );
+              renderReceta(actualizada);
+              this.mostrarAviso("Insumo quitado de la receta.");
+            } catch (error) {
+              this.mostrarAviso(error.message || "No se pudo quitar el insumo.");
+              btnQuitar.disabled = false;
+            }
+          });
+          tdAcciones.appendChild(btnQuitar);
+
+          tr.append(tdInsumo, tdCantidad, tdUnidad, tdCosto, tdAcciones);
+          tbodyReceta.appendChild(tr);
+        });
+      }
+
+      if (titulo) {
+        titulo.textContent = receta
+          ? `Ficha Técnica de Receta: ${receta.producto_nombre}`
+          : "Ficha Técnica de Receta";
+      }
+      if (subtitulo) {
+        subtitulo.textContent = receta
+          ? `${receta.nombre} · rinde ${Number(receta.rinde_cantidad)} unidad(es).`
+          : "Selecciona un producto del catálogo para editar su receta.";
+      }
+
+      const costoUnitario =
+        receta && receta.costo_unitario !== null && receta.costo_unitario !== undefined
+          ? Number(receta.costo_unitario)
+          : null;
+      const precio = receta ? Number(receta.precio_base) : null;
+
+      if (inputCosto) {
+        inputCosto.value =
+          costoUnitario === null ? "—" : this.formatearMoneda(costoUnitario);
+      }
+      if (inputPrecio) {
+        inputPrecio.value = precio === null ? "—" : this.formatearMoneda(precio);
+      }
+      if (inputMargen) {
+        if (costoUnitario !== null && precio !== null && precio > 0) {
+          inputMargen.value = `${(((precio - costoUnitario) / precio) * 100).toFixed(2)} %`;
+        } else {
+          inputMargen.value = "—";
+        }
+      }
+      if (btnAgregarInsumo) btnAgregarInsumo.disabled = !receta;
+    };
+
+    const refrescarReceta = async (prod) => {
+      recetaProductoId = prod ? prod.id : null;
+      if (!prod) {
+        renderReceta(null);
+        return;
+      }
+      try {
+        const receta = await apiFetch(`/recetas/${prod.id}`);
+        renderReceta(receta);
+      } catch (error) {
+        if (error.status === 404) {
+          renderReceta({
+            producto_id: prod.id,
+            producto_nombre: prod.nombre,
+            nombre: "Sin receta",
+            rinde_cantidad: 1,
+            precio_base: prod.precio_base,
+            insumos: [],
+            costo_unitario: null
+          });
+        } else {
+          this.mostrarAviso(error.message || "No se pudo cargar la receta.");
+          renderReceta(null);
+        }
+      }
+    };
+
+    const llenarInsumosReceta = async () => {
+      const selectIns = document.getElementById("receta-insumo-select");
+      if (!selectIns) return;
+      try {
+        const insumos = await apiFetch("/insumos");
+        selectIns.replaceChildren();
+        const placeholder = document.createElement("option");
+        placeholder.value = "";
+        placeholder.textContent =
+          insumos && insumos.length > 0
+            ? "Selecciona un insumo..."
+            : "No hay insumos registrados";
+        selectIns.appendChild(placeholder);
+
+        (insumos || []).forEach((insumo) => {
+          const opcion = document.createElement("option");
+          opcion.value = String(insumo.id);
+          const unidad = insumo.unidad?.codigo || "";
+          opcion.textContent = `${insumo.nombre} (${Number(insumo.stock_actual).toFixed(2)} ${unidad})`;
+          opcion.dataset.unidadId = String(insumo.unidad?.id || "");
+          opcion.dataset.unidad = unidad;
+          opcion.dataset.costo = String(insumo.costo_promedio || 0);
+          selectIns.appendChild(opcion);
+        });
+      } catch (error) {
+        this.mostrarAviso(error.message || "No se pudieron cargar los insumos.");
+      }
+    };
+
     const llenarCategorias = async () => {
       const categorias = await this.cargarCategorias();
       selectCategoria.replaceChildren();
@@ -1059,6 +1422,27 @@ const MoccaUI = {
         btnEditar.addEventListener("click", () => cargarEnFormulario(prod));
         tdAcciones.appendChild(btnEditar);
 
+        const btnEliminar = document.createElement("button");
+        btnEliminar.type = "button";
+        btnEliminar.className = "btn btn-sm btn-outline-danger ms-1";
+        btnEliminar.textContent = "Eliminar";
+        btnEliminar.addEventListener("click", async () => {
+          if (!window.confirm(`¿Ocultar "${prod.nombre}" del catálogo?`)) return;
+          btnEliminar.disabled = true;
+          try {
+            await apiFetch(`/productos/${prod.id}`, { method: "DELETE" });
+            this.mostrarAviso("Producto oculto del catálogo.");
+            if (String(inputId.value) === String(prod.id)) {
+              limpiarFormulario();
+            }
+            renderTabla(await this.cargarProductos());
+          } catch (error) {
+            this.mostrarAviso(error.message || "No se pudo eliminar el producto.");
+            btnEliminar.disabled = false;
+          }
+        });
+        tdAcciones.appendChild(btnEliminar);
+
         tr.appendChild(tdId);
         tr.appendChild(tdProd);
         tr.appendChild(tdCat);
@@ -1070,7 +1454,7 @@ const MoccaUI = {
       });
     };
 
-    const cargarEnFormulario = (prod) => {
+    const cargarEnFormulario = async (prod) => {
       inputId.value = String(prod.id);
       document.getElementById("cat-nombre").value = prod.nombre;
       document.getElementById("cat-descripcion").value = prod.descripcion || "";
@@ -1085,6 +1469,7 @@ const MoccaUI = {
       btnGuardar.innerHTML = '<i class="bi bi-floppy me-2" aria-hidden="true"></i>Actualizar Producto';
       btnCancelar.classList.remove("d-none");
       document.getElementById("form-prod-titulo").textContent = `Editar producto #${prod.id}`;
+      await refrescarReceta(prod);
       form.scrollIntoView({ behavior: "smooth", block: "start" });
     };
 
@@ -1097,6 +1482,8 @@ const MoccaUI = {
       btnGuardar.innerHTML = '<i class="bi bi-floppy me-2" aria-hidden="true"></i>Guardar Producto';
       btnCancelar.classList.add("d-none");
       document.getElementById("form-prod-titulo").textContent = "Configurar Producto del Menú";
+      recetaProductoId = null;
+      renderReceta(null);
     };
 
     if (selectDisponibilidad && inputHoras) {
@@ -1159,6 +1546,8 @@ const MoccaUI = {
       if (btnCancelar) btnCancelar.addEventListener("click", limpiarFormulario);
     }
 
+    await llenarInsumosReceta();
+
     try {
       await llenarCategorias();
       const productos = await this.cargarProductos();
@@ -1168,38 +1557,459 @@ const MoccaUI = {
     }
 
     if (btnAgregarInsumo && tbodyReceta) {
-      btnAgregarInsumo.addEventListener("click", () => {
+      btnAgregarInsumo.disabled = true;
+      btnAgregarInsumo.addEventListener("click", async () => {
+        if (!recetaProductoId) {
+          this.mostrarAviso("Selecciona un producto para editar su receta.");
+          return;
+        }
         const selectIns = document.getElementById("receta-insumo-select");
         const inputCant = document.getElementById("receta-insumo-cant");
         if (!selectIns || !inputCant) return;
 
-        const opt = selectIns.selectedOptions[0];
-        const nombreInsumo = opt.textContent;
-        const unidad = opt.dataset.unidad || "kg";
-        const costoUnit = Number.parseFloat(opt.dataset.costo || "1.50");
-        const cant = Number.parseFloat(inputCant.value) || 0.2;
-        const costoLinea = costoUnit * cant;
+        const opcion = selectIns.selectedOptions[0];
+        const insumoId = Number(selectIns.value);
+        const unidadId = Number(opcion?.dataset.unidadId || 0);
+        const cantidad = Number.parseFloat(inputCant.value);
 
-        const tr = document.createElement("tr");
-        const tdIns = document.createElement("td");
-        tdIns.textContent = nombreInsumo;
-        const tdCant = document.createElement("td");
-        tdCant.textContent = String(cant);
-        const tdUni = document.createElement("td");
-        tdUni.textContent = unidad;
-        const tdCosto = document.createElement("td");
-        tdCosto.className = "fw-semibold";
-        tdCosto.textContent = this.formatearMoneda(costoLinea);
+        if (!insumoId || !unidadId || !(cantidad > 0)) {
+          this.mostrarAviso("Selecciona insumo, unidad y una cantidad válida.");
+          return;
+        }
 
-        tr.appendChild(tdIns);
-        tr.appendChild(tdCant);
-        tr.appendChild(tdUni);
-        tr.appendChild(tdCosto);
-        tbodyReceta.appendChild(tr);
-
-        this.mostrarAviso("Insumo agregado a la receta del producto.");
+        btnAgregarInsumo.disabled = true;
+        try {
+          const receta = await apiFetch(`/recetas/${recetaProductoId}/insumos`, {
+            method: "POST",
+            body: JSON.stringify({
+              insumo_id: insumoId,
+              cantidad,
+              unidad_medida_id: unidadId
+            })
+          });
+          renderReceta(receta);
+          this.mostrarAviso("Insumo guardado en la receta.");
+        } catch (error) {
+          this.mostrarAviso(error.message || "No se pudo guardar el insumo.");
+        } finally {
+          btnAgregarInsumo.disabled = !recetaProductoId;
+        }
       });
     }
+  },
+
+  async inicializarAdminSugerencias() {
+    const grid = document.getElementById("sugerencias-grid");
+    if (!grid) return;
+
+    const boton = document.getElementById("btn-generar-sugerencias");
+    const etiquetaBoton = document.getElementById("btn-generar-label");
+    const filtroEstado = document.getElementById("filtro-estado");
+    const filtroCategoria = document.getElementById("filtro-categoria");
+    const filtroBusqueda = document.getElementById("filtro-busqueda");
+    const alerta = document.getElementById("sugerencias-alerta");
+
+    this._sugerencias = [];
+    this._contenidoActual = null;
+
+    const mostrarAlerta = (mensaje) => {
+      if (!alerta) return;
+      alerta.replaceChildren();
+      if (!mensaje) {
+        alerta.classList.add("d-none");
+        return;
+      }
+      const texto = document.createElement("span");
+      texto.textContent = mensaje;
+      const reintentar = document.createElement("button");
+      reintentar.type = "button";
+      reintentar.className = "btn btn-sm btn-outline-dark ms-2";
+      reintentar.textContent = "Reintentar";
+      reintentar.addEventListener("click", () => cargar());
+      alerta.append(texto, reintentar);
+      alerta.classList.remove("d-none");
+    };
+
+    try {
+      const categorias = await this.cargarDatos("/categorias", "data/categorias.json");
+      (categorias || []).forEach((categoria) => {
+        const opcion = document.createElement("option");
+        opcion.value = String(categoria.id);
+        opcion.textContent = categoria.nombre;
+        filtroCategoria.appendChild(opcion);
+      });
+    } catch {
+      /* El filtro por categoría es opcional */
+    }
+
+    const cargar = async () => {
+      const cargando = document.getElementById("sugerencias-cargando");
+      const vacio = document.getElementById("sugerencias-vacio");
+      if (cargando) cargando.classList.remove("d-none");
+      if (vacio) vacio.classList.add("d-none");
+      grid.replaceChildren();
+      mostrarAlerta("");
+
+      try {
+        let url = `/sugerencias?estado=${encodeURIComponent(filtroEstado.value)}&limite=200`;
+        if (filtroCategoria.value) {
+          url += `&categoria_id=${encodeURIComponent(filtroCategoria.value)}`;
+        }
+        const datos = await apiFetch(url);
+        this._sugerencias = Array.isArray(datos) ? datos : [];
+        this.renderizarSugerencias();
+      } catch (error) {
+        this._sugerencias = [];
+        mostrarAlerta(error.message || "No se pudieron cargar las sugerencias.");
+        this.renderizarSugerencias();
+      } finally {
+        if (cargando) cargando.classList.add("d-none");
+      }
+    };
+
+    this._recargarSugerencias = cargar;
+
+    boton.addEventListener("click", async () => {
+      boton.disabled = true;
+      if (etiquetaBoton) etiquetaBoton.textContent = "Generando...";
+      try {
+        const resumen = await apiFetch("/sugerencias/generar", { method: "POST" });
+        const omitidas = resumen.omitidas_sin_historial + resumen.omitidas_sin_datos;
+        showToast(`Se generaron ${resumen.creadas} sugerencias (${omitidas} omitidas).`, "success");
+        await cargar();
+      } catch (error) {
+        showToast(error.message || "No se pudieron generar las sugerencias.", "danger");
+      } finally {
+        boton.disabled = false;
+        if (etiquetaBoton) etiquetaBoton.textContent = "Generar ahora";
+      }
+    });
+
+    filtroEstado.addEventListener("change", cargar);
+    filtroCategoria.addEventListener("change", cargar);
+    if (filtroBusqueda) {
+      filtroBusqueda.addEventListener("input", () => this.renderizarSugerencias());
+    }
+
+    document.getElementById("btn-copiar-texto")?.addEventListener("click", () => {
+      if (this._contenidoActual) this.copiarAlPortapapeles(this._contenidoActual.copy);
+    });
+    document.getElementById("btn-copiar-hashtags")?.addEventListener("click", () => {
+      if (this._contenidoActual) this.copiarAlPortapapeles(this._contenidoActual.hashtags.join(" "));
+    });
+    document.getElementById("btn-descargar-imagen")?.addEventListener("click", () => {
+      this.descargarImagenSugerencia();
+    });
+
+    await cargar();
+  },
+
+  renderizarSugerencias() {
+    const grid = document.getElementById("sugerencias-grid");
+    const vacio = document.getElementById("sugerencias-vacio");
+    const etiqueta = document.getElementById("sugerencias-ultima");
+    if (!grid) return;
+
+    grid.replaceChildren();
+    const busqueda = (document.getElementById("filtro-busqueda")?.value || "")
+      .trim()
+      .toLowerCase();
+    const lista = (this._sugerencias || []).filter(
+      (s) => !busqueda || s.producto_nombre.toLowerCase().includes(busqueda)
+    );
+
+    if (etiqueta) {
+      if (lista.length > 0) {
+        const ultima = lista.reduce((max, s) => {
+          const fecha = new Date(s.fecha_calculo);
+          return !max || fecha > max ? fecha : max;
+        }, null);
+        etiqueta.textContent = `Última generación: ${this.formatearFechaSV(
+          ultima.toISOString()
+        )} · ${lista.length} sugerencia(s).`;
+      } else {
+        etiqueta.textContent = "Sin sugerencias para los filtros actuales.";
+      }
+    }
+
+    if (lista.length === 0) {
+      if (vacio) vacio.classList.remove("d-none");
+      return;
+    }
+    if (vacio) vacio.classList.add("d-none");
+
+    lista.forEach((s) => grid.appendChild(this.crearTarjetaSugerencia(s)));
+  },
+
+  crearTarjetaSugerencia(s) {
+    const col = document.createElement("div");
+    col.className = "col-12 col-md-6 col-xl-4";
+
+    const card = document.createElement("div");
+    card.className =
+      "mocca-card p-3 shadow-sm h-100 d-flex flex-column justify-content-between";
+
+    const cuerpo = document.createElement("div");
+
+    const encabezado = document.createElement("div");
+    encabezado.className =
+      "d-flex justify-content-between align-items-center gap-2 mb-2";
+    const categoria = document.createElement("span");
+    categoria.className = "badge bg-light text-dark border";
+    categoria.textContent = s.categoria_nombre;
+    const estado = document.createElement("span");
+    estado.className = `badge ${
+      s.estado === "aceptada"
+        ? "text-bg-success"
+        : s.estado === "descartada"
+        ? "text-bg-secondary"
+        : "text-bg-warning"
+    }`;
+    estado.textContent = s.estado;
+    encabezado.appendChild(categoria);
+    encabezado.appendChild(estado);
+
+    const titulo = document.createElement("h2");
+    titulo.className = "font-title fw-bold fs-6 mb-2 mocca-u-b0166e";
+    titulo.textContent = s.producto_nombre;
+
+    const cifras = document.createElement("div");
+    cifras.className = "bg-light p-2 rounded border mb-3 small";
+    const filas = [
+      ["Stock actual", `${s.stock_disponible} u.`],
+      [
+        "Demanda esperada",
+        s.demanda_esperada !== null && s.demanda_esperada !== undefined
+          ? `${Number(s.demanda_esperada).toFixed(2)} u/día`
+          : "—"
+      ],
+      [
+        "Índice de demanda",
+        s.indice_demanda !== null && s.indice_demanda !== undefined
+          ? `${Number(s.indice_demanda).toFixed(2)}×`
+          : "—"
+      ],
+      [
+        "Costo de referencia",
+        s.costo_unitario_ref !== null && s.costo_unitario_ref !== undefined
+          ? this.formatearMoneda(s.costo_unitario_ref)
+          : "Sin costo"
+      ],
+      ["Precio base", this.formatearMoneda(s.precio_base)],
+      [
+        "Precio sugerido",
+        s.precio_sugerido !== null && s.precio_sugerido !== undefined
+          ? this.formatearMoneda(s.precio_sugerido)
+          : "—"
+      ]
+    ];
+
+    let margenSugerido = null;
+    if (
+      s.precio_sugerido !== null &&
+      s.precio_sugerido !== undefined &&
+      s.costo_unitario_ref !== null &&
+      s.costo_unitario_ref !== undefined &&
+      Number(s.precio_sugerido) > 0
+    ) {
+      margenSugerido =
+        ((Number(s.precio_sugerido) - Number(s.costo_unitario_ref)) /
+          Number(s.precio_sugerido)) *
+        100;
+      filas.push(["Margen", `${margenSugerido.toFixed(1)} %`]);
+    }
+
+    filas.forEach(([etiqueta, valor]) => {
+      const fila = document.createElement("div");
+      fila.className = "d-flex justify-content-between gap-2";
+      const izquierda = document.createElement("span");
+      izquierda.className = "text-muted";
+      izquierda.textContent = etiqueta;
+      const derecha = document.createElement("span");
+      derecha.className = "fw-semibold";
+      derecha.textContent = valor;
+      fila.appendChild(izquierda);
+      fila.appendChild(derecha);
+      cifras.appendChild(fila);
+    });
+
+    const produccion = document.createElement("p");
+    produccion.className = "small mb-2";
+    produccion.textContent =
+      s.cantidad_sugerida !== null && s.cantidad_sugerida > 0
+        ? `Producir ${s.cantidad_sugerida} unidad(es) adicional(es).`
+        : "Stock suficiente para la demanda esperada.";
+
+    const motivos = [];
+    const indice = s.indice_demanda !== null && s.indice_demanda !== undefined
+      ? Number(s.indice_demanda)
+      : null;
+    const demanda = s.demanda_esperada !== null && s.demanda_esperada !== undefined
+      ? Number(s.demanda_esperada)
+      : null;
+    const stock = Number(s.stock_disponible) || 0;
+
+    if (indice !== null && indice > 1.05) {
+      motivos.push("la demanda supera el promedio");
+    } else if (indice !== null && indice < 0.95) {
+      motivos.push("la demanda está por debajo del promedio");
+    }
+    if (demanda !== null && stock < demanda) {
+      motivos.push("el stock no cubre la demanda diaria");
+    }
+    if (margenSugerido !== null && margenSugerido < 20) {
+      motivos.push("el margen sugerido es ajustado");
+    }
+    if (motivos.length === 0) {
+      motivos.push("los indicadores están dentro de lo esperado");
+    }
+
+    const porque = document.createElement("p");
+    porque.className = "small fst-italic text-muted mb-2";
+    porque.textContent = `Por qué: ${motivos.join("; ")}.`;
+
+    cuerpo.appendChild(encabezado);
+    cuerpo.appendChild(titulo);
+    cuerpo.appendChild(cifras);
+    cuerpo.appendChild(produccion);
+    cuerpo.appendChild(porque);
+
+    const acciones = document.createElement("div");
+    acciones.className = "d-flex gap-2 border-top pt-2 flex-wrap";
+
+    if (s.estado === "pendiente") {
+      const aceptar = document.createElement("button");
+      aceptar.type = "button";
+      aceptar.className = "btn btn-mocca-primary btn-sm flex-grow-1 py-1";
+      aceptar.textContent = "Aceptar";
+      aceptar.addEventListener("click", () =>
+        this.cambiarEstadoSugerencia(s.id, "aceptada", aceptar)
+      );
+
+      const descartar = document.createElement("button");
+      descartar.type = "button";
+      descartar.className = "btn btn-outline-danger btn-sm flex-grow-1 py-1";
+      descartar.textContent = "Descartar";
+      descartar.addEventListener("click", () =>
+        this.cambiarEstadoSugerencia(s.id, "descartada", descartar)
+      );
+
+      acciones.appendChild(aceptar);
+      acciones.appendChild(descartar);
+    }
+
+    const contenido = document.createElement("button");
+    contenido.type = "button";
+    contenido.className = "btn btn-outline-secondary btn-sm flex-grow-1 py-1";
+    contenido.textContent = "Contenido";
+    contenido.addEventListener("click", () => this.abrirContenidoSugerencia(s.id));
+    acciones.appendChild(contenido);
+
+    card.appendChild(cuerpo);
+    card.appendChild(acciones);
+    col.appendChild(card);
+    return col;
+  },
+
+  async cambiarEstadoSugerencia(id, estado, boton) {
+    boton.disabled = true;
+    try {
+      await apiFetch(`/sugerencias/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ estado })
+      });
+      showToast(
+        estado === "aceptada" ? "Sugerencia aceptada." : "Sugerencia descartada.",
+        "success"
+      );
+      if (this._recargarSugerencias) await this._recargarSugerencias();
+    } catch (error) {
+      showToast(error.message || "No se pudo actualizar la sugerencia.", "danger");
+      boton.disabled = false;
+    }
+  },
+
+  async abrirContenidoSugerencia(id) {
+    try {
+      const c = await apiFetch(`/sugerencias/${id}/contenido`);
+      this._contenidoActual = c;
+
+      document.getElementById("modalContenidoLabel").textContent = c.titulo;
+      document.getElementById("contenido-titulo").textContent = c.titulo;
+      const detalles = [
+        c.precio_texto,
+        c.cantidad_texto,
+        c.mejor_dia ? `Mejor día: ${c.mejor_dia}` : null
+      ].filter(Boolean);
+      document.getElementById("contenido-precio").textContent = detalles.join(" · ");
+      document.getElementById("contenido-texto").value = c.copy;
+      document.getElementById("contenido-hashtags").value = c.hashtags.join(" ");
+
+      const imagen = document.getElementById("contenido-imagen");
+      if (c.imagen_url) {
+        imagen.src = this.resolverRuta(c.imagen_url);
+        imagen.alt = c.titulo;
+        imagen.classList.remove("d-none");
+      } else {
+        imagen.classList.add("d-none");
+        imagen.removeAttribute("src");
+        imagen.alt = "";
+      }
+
+      const whatsapp = document.getElementById("btn-abrir-whatsapp");
+      const aviso = document.getElementById("contenido-whatsapp-aviso");
+      const descargar = document.getElementById("btn-descargar-imagen");
+      if (c.whatsapp_url) {
+        whatsapp.href = c.whatsapp_url;
+        whatsapp.classList.remove("disabled");
+        whatsapp.removeAttribute("aria-disabled");
+        aviso.classList.add("d-none");
+      } else {
+        whatsapp.href = "#";
+        whatsapp.classList.add("disabled");
+        whatsapp.setAttribute("aria-disabled", "true");
+        aviso.classList.remove("d-none");
+      }
+      descargar.disabled = !c.imagen_url;
+
+      const modal = document.getElementById("modalContenido");
+      if (window.bootstrap && window.bootstrap.Modal) {
+        window.bootstrap.Modal.getOrCreateInstance(modal).show();
+      }
+    } catch (error) {
+      showToast(error.message || "No se pudo cargar el contenido.", "danger");
+    }
+  },
+
+  async copiarAlPortapapeles(texto) {
+    try {
+      await navigator.clipboard.writeText(texto);
+      showToast("Copiado al portapapeles.", "success");
+    } catch {
+      const area = document.createElement("textarea");
+      area.value = texto;
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      document.execCommand("copy");
+      area.remove();
+      showToast("Copiado al portapapeles.", "success");
+    }
+  },
+
+  descargarImagenSugerencia() {
+    const contenido = this._contenidoActual;
+    if (!contenido || !contenido.imagen_url) return;
+    const url = this.resolverRuta(contenido.imagen_url);
+    const enlace = document.createElement("a");
+    enlace.href = url;
+    enlace.download = url.split("/").pop() || "producto.webp";
+    enlace.target = "_blank";
+    enlace.rel = "noopener";
+    document.body.appendChild(enlace);
+    enlace.click();
+    enlace.remove();
   },
 };
 document.addEventListener("DOMContentLoaded", () => {
@@ -1212,6 +2022,7 @@ document.addEventListener("DOMContentLoaded", () => {
   MoccaUI.inicializarAdminDashboard();
   MoccaUI.inicializarAdminPedidos();
   MoccaUI.inicializarAdminCatalogo();
+  MoccaUI.inicializarAdminSugerencias();
 });
 
 /**

@@ -190,8 +190,8 @@
             <section class="mocca-table-card p-3 p-md-4" aria-labelledby="receta-titulo">
               <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-3 border-bottom">
                 <div>
-                  <h2 id="receta-titulo" class="h5 mb-1">Ficha Técnica de Receta: Pastel de Fresa con Queso (Ejemplo)</h2>
-                  <p class="small texto-suave mb-0">Desglose de insumos descontados automáticamente del inventario por cada unidad producida.</p>
+                  <h2 id="receta-titulo" class="h5 mb-1">Ficha Técnica de Receta</h2>
+                  <p id="receta-subtitulo" class="small texto-suave mb-0">Selecciona un producto del catálogo para editar su receta.</p>
                 </div>
                 <span class="mocca-badge mocca-badge-info">Cálculo validado por servidor</span>
               </div>
@@ -200,16 +200,13 @@
               <div class="row g-3 align-items-end mb-4">
                 <div class="col-12 col-md-6">
                   <label for="receta-insumo-select" class="form-label small fw-semibold">Seleccionar Insumo o Empaque</label>
-                  <select id="receta-insumo-select" class="form-select">
-                    <option value="102" data-unidad="kg" data-costo="1.20">Harina de Trigo Pastelería ($1.20 / kg)</option>
-                    <option value="103" data-unidad="kg" data-costo="6.50">Queso Crema Artesanal ($6.50 / kg)</option>
-                    <option value="104" data-unidad="kg" data-costo="3.80">Fresa Fresca Seleccionada ($3.80 / kg)</option>
-                    <option value="105" data-unidad="und" data-costo="0.85">Caja Domo para Pastel Mediano ($0.85 / und)</option>
+                  <select id="receta-insumo-select" class="form-select" required>
+                    <option value="">Cargando insumos...</option>
                   </select>
                 </div>
                 <div class="col-6 col-md-3">
                   <label for="receta-insumo-cant" class="form-label small fw-semibold">Cantidad por receta</label>
-                  <input type="number" id="receta-insumo-cant" class="form-control" step="0.05" min="0.05" value="0.50">
+                  <input type="number" id="receta-insumo-cant" class="form-control" step="0.05" min="0.05" value="0.50" required>
                 </div>
                 <div class="col-6 col-md-3">
                   <button type="button" id="btn-agregar-linea-receta" class="btn-mocca-secondary w-100">
@@ -227,32 +224,12 @@
                       <th scope="col">Cantidad</th>
                       <th scope="col">Unidad</th>
                       <th scope="col">Costo de la Línea</th>
+                      <th scope="col">Acciones</th>
                     </tr>
                   </thead>
                   <tbody id="receta-tbody">
                     <tr>
-                      <td>Harina de Trigo Pastelería</td>
-                      <td>0.60</td>
-                      <td>kg</td>
-                      <td class="fw-semibold">$0.72</td>
-                    </tr>
-                    <tr>
-                      <td>Queso Crema Artesanal</td>
-                      <td>0.50</td>
-                      <td>kg</td>
-                      <td class="fw-semibold">$3.25</td>
-                    </tr>
-                    <tr>
-                      <td>Fresa Fresca Seleccionada</td>
-                      <td>0.45</td>
-                      <td>kg</td>
-                      <td class="fw-semibold">$1.71</td>
-                    </tr>
-                    <tr>
-                      <td>Caja Domo para Pastel Mediano</td>
-                      <td>1</td>
-                      <td>und</td>
-                      <td class="fw-semibold">$0.85</td>
+                      <td colspan="5" class="text-center py-3 texto-suave">Selecciona un producto para ver su receta.</td>
                     </tr>
                   </tbody>
                 </table>
@@ -263,19 +240,19 @@
                 <div class="col-12 col-md-4">
                   <div class="p-3 rounded-3 border">
                     <label for="readonly-costo" class="form-label small texto-suave mb-1">Costo por Unidad (Solo lectura)</label>
-                    <input type="text" id="readonly-costo" class="form-control fw-bold" value="$6.53" readonly>
+                    <input type="text" id="readonly-costo" class="form-control fw-bold" value="—" readonly>
                   </div>
                 </div>
                 <div class="col-12 col-md-4">
                   <div class="p-3 rounded-3 border">
                     <label for="readonly-precio" class="form-label small texto-suave mb-1">Precio de Venta (Solo lectura)</label>
-                    <input type="text" id="readonly-precio" class="form-control fw-bold" value="$16.50" readonly>
+                    <input type="text" id="readonly-precio" class="form-control fw-bold" value="—" readonly>
                   </div>
                 </div>
                 <div class="col-12 col-md-4">
                   <div class="p-3 rounded-3 border">
                     <label for="readonly-margen" class="form-label small texto-suave mb-1">Margen de Ganancia % (Servidor)</label>
-                    <input type="text" id="readonly-margen" class="form-control fw-bold" value="60.42 %" readonly>
+                    <input type="text" id="readonly-margen" class="form-control fw-bold" value="—" readonly>
                   </div>
                 </div>
               </div>

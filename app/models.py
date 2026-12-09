@@ -2,12 +2,13 @@
 Modelos de base de datos (SQLAlchemy), uno por cada tabla del diseño
 normalizado que está en roadmap_concepto_panaderia_ia.md.
 
-Esto reemplaza tener que escribir SQL a mano: SQLAlchemy genera las tablas
-reales a partir de estas clases (ver Base.metadata.create_all en main.py).
+Estas clases describen las tablas, pero no las crean: el esquema real se
+define en `cafe_mocca_schema.sql` y la aplicación **no** ejecuta
+`Base.metadata.create_all()`.
 """
 
 import enum
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import (
     BigInteger,
@@ -144,6 +145,7 @@ class Producto(Base):
     detalles_pedido = relationship("DetallePedido", back_populates="producto")
     historial_ventas = relationship("HistorialVenta", back_populates="producto")
     sugerencias_ia = relationship("SugerenciaIA", back_populates="producto")
+    recetas = relationship("Receta", back_populates="producto")
 
 class InventarioProducto(Base):
     __tablename__ = "inventario_producto"
@@ -213,6 +215,57 @@ class MovimientoInventario(Base):
 
     insumo = relationship("Insumo", back_populates="movimientos")
     usuario = relationship("Usuario")
+
+
+class Receta(Base):
+    __tablename__ = "recetas"
+
+    id = Column(Integer, primary_key=True, index=True)
+    producto_id = Column(
+        Integer,
+        ForeignKey("productos.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    nombre = Column(String(100), nullable=False, default="Receta base")
+    rinde_cantidad = Column(Numeric(10, 2), nullable=False)
+    activa = Column(Boolean, nullable=False, default=True)
+    creado_en = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+    )
+
+    producto = relationship("Producto", back_populates="recetas")
+    insumos = relationship(
+        "RecetaInsumo", back_populates="receta", cascade="all, delete-orphan"
+    )
+
+
+class RecetaInsumo(Base):
+    __tablename__ = "receta_insumos"
+
+    receta_id = Column(
+        Integer,
+        ForeignKey("recetas.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    insumo_id = Column(
+        Integer,
+        ForeignKey("insumos.id", ondelete="RESTRICT"),
+        primary_key=True,
+    )
+    cantidad = Column(Numeric(12, 4), nullable=False)
+    unidad_medida_id = Column(
+        SmallInteger,
+        ForeignKey("unidades_medida.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+
+    receta = relationship("Receta", back_populates="insumos")
+    insumo = relationship("Insumo")
+    unidad = relationship("UnidadMedida")
+
+
 class Pedido(Base):
     __tablename__ = "pedidos"
 
@@ -337,7 +390,7 @@ class HistorialVenta(Base):
     producto_id = Column(Integer, ForeignKey("productos.id"), nullable=False)
     fecha = Column(Date, nullable=False)
     cantidad_vendida = Column(Integer, nullable=False)
-    precio_vendido = Column(Numeric(10, 2), nullable=False)
+    precio_promedio = Column(Numeric(10, 2), nullable=False)
 
     producto = relationship("Producto", back_populates="historial_ventas")
 
@@ -346,9 +399,19 @@ class SugerenciaIA(Base):
     __tablename__ = "sugerencias_ia"
 
     id = Column(Integer, primary_key=True, index=True)
-    producto_id = Column(Integer, ForeignKey("productos.id"), nullable=False)
-    fecha_calculo = Column(DateTime, default=datetime.utcnow)
+    producto_id = Column(
+        Integer,
+        ForeignKey("productos.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    fecha_calculo = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+    )
     precio_sugerido = Column(Numeric(10, 2), nullable=True)
     cantidad_sugerida = Column(Integer, nullable=True)
+    costo_unitario_ref = Column(Numeric(12, 4), nullable=True)
+    estado = Column(String(15), nullable=False, default="pendiente")
 
     producto = relationship("Producto", back_populates="sugerencias_ia")

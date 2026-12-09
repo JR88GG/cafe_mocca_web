@@ -6,7 +6,6 @@ from app.dependencies import get_current_admin, get_current_user
 
 from app import models, schemas
 from app.database import get_db
-from app.dependencies import get_current_user
 from app.services import pedidos as pedidos_service
 
 router = APIRouter(prefix="/pedidos", tags=["Pedidos"])

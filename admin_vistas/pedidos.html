@@ -64,7 +64,7 @@
         <div class="d-flex align-items-center gap-2">
           <span class="mocca-badge mocca-badge-ok"><i class="bi bi-circle-fill me-1" aria-hidden="true"></i>Tienda Abierta</span>
           <!-- Único botón primario de la pantalla -->
-          <button type="button" class="btn btn-primary" onclick="MoccaUI.mostrarAviso('Reporte de pedidos exportado correctamente.')">
+          <button type="button" class="btn btn-primary" id="btn-exportar-pedidos">
             <i class="bi bi-download me-1" aria-hidden="true"></i>Exportar CSV
           </button>
         </div>
@@ -94,6 +94,7 @@
             <div class="col-12 col-sm-6 col-md-3">
               <label for="pedidos-filtro-fecha" class="form-label small fw-semibold mb-1">Periodo</label>
               <select id="pedidos-filtro-fecha" class="form-select">
+                <option value="todos" selected>Todos los periodos</option>
                 <option value="hoy">Hoy</option>
                 <option value="semana">Últimos 7 días</option>
                 <option value="mes">Este mes</option>
