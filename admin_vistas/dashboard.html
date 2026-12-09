@@ -76,11 +76,11 @@
           <div class="col-12 col-md-4">
             <div class="mocca-kpi-card">
               <div class="d-flex justify-content-between align-items-start mb-2">
-                <span class="small texto-suave fw-semibold">Ventas de Hoy (Ejemplo)</span>
-                <span class="mocca-badge mocca-badge-ok">+14% vs. ayer</span>
+                <span class="small texto-suave fw-semibold">Ventas de hoy</span>
+                <span id="kpi-ventas-delta" class="mocca-badge mocca-badge-neutro">—</span>
               </div>
-              <div class="mocca-kpi-value mb-1">$412.50</div>
-              <p class="small texto-suave mb-0">Efectivo, Transferencia y POS Tarjeta</p>
+              <div id="kpi-ventas-hoy" class="mocca-kpi-value mb-1">—</div>
+              <p class="small texto-suave mb-0">Pedidos no cancelados</p>
             </div>
           </div>
 
@@ -90,8 +90,8 @@
                 <span class="small texto-suave fw-semibold">Pedidos Pendientes</span>
                 <span class="mocca-badge mocca-badge-aviso">En curso</span>
               </div>
-              <div class="mocca-kpi-value mb-1">8 pedidos</div>
-              <p class="small texto-suave mb-0">3 en preparación · 5 por entregar</p>
+              <div id="kpi-pedidos-pendientes" class="mocca-kpi-value mb-1">—</div>
+              <p id="kpi-pedidos-detalle" class="small texto-suave mb-0">—</p>
             </div>
           </div>
 
@@ -102,9 +102,23 @@
                 <span class="small texto-suave fw-semibold">Inventario bajo</span>
                 <span class="mocca-badge mocca-badge-error">Alerta de Stock</span>
               </div>
-              <div id="kpi-inventario-bajo" class="mocca-kpi-value mb-1">2 alertas activas</div>
-              <p class="small texto-suave mb-0">Incluye insumos (café, queso crema) y vitrina</p>
+              <div id="kpi-inventario-bajo" class="mocca-kpi-value mb-1">—</div>
+              <p class="small texto-suave mb-0">Insumos y producto terminado bajo el mínimo</p>
             </div>
+          </div>
+        </section>
+
+        <!-- Gráfico de ventas de los últimos 7 días -->
+        <section class="mocca-panel-card mb-4" aria-labelledby="ventas-semana-titulo">
+          <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+            <div>
+              <h2 id="ventas-semana-titulo" class="h5 mb-0">Ventas de los últimos 7 días</h2>
+              <p class="small texto-suave mb-0">Pedidos no cancelados, agrupados por día</p>
+            </div>
+            <span id="ventas-semana-total" class="mocca-price fs-5">$0.00</span>
+          </div>
+          <div id="ventas-semana-chart" class="mocca-chart" role="img" aria-label="Gráfico de barras de ventas de los últimos 7 días">
+            <p class="text-center texto-suave small mb-0 w-100">Cargando ventas…</p>
           </div>
         </section>
 

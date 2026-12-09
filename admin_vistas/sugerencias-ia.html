@@ -9,7 +9,7 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <!-- Bootstrap Icons -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
-    
+
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -20,12 +20,11 @@
     <link rel="stylesheet" href="../css/base.css">
     <link rel="stylesheet" href="../css/components.css">
     <link rel="stylesheet" href="../css/admin.css">
-
-    </head>
+</head>
 <body class="d-flex flex-column min-vh-100 bg-light">
 
     <div class="mocca-admin-wrapper d-flex min-vh-100 position-relative">
-        
+
         <!-- Sidebar Fijo en Desktop (>=992px) y Offcanvas en Móvil (<992px) -->
         <aside class="offcanvas-lg offcanvas-start mocca-sidebar d-flex flex-column justify-content-between p-3 border-end bg-white position-fixed h-100 mocca-u-3e0306" tabindex="-1" id="sidebarAdmin" aria-labelledby="sidebarAdminLabel">
             <div>
@@ -54,14 +53,14 @@
 
         <!-- Contenedor Principal de la Página -->
         <div class="flex-grow-1 d-flex flex-column main-content-wrapper w-100">
-            
+
             <!-- Header Navbar Superior para Móviles y Acceso Rápido -->
             <header class="navbar navbar-expand-lg bg-white border-bottom shadow-sm py-2 px-3 sticky-top">
                 <div class="container-fluid px-0">
                     <button class="btn btn-outline-secondary d-lg-none me-2 btn-sm" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebarAdmin" aria-controls="sidebarAdmin" aria-label="Abrir menú lateral">
                         <i class="bi bi-list fs-5"></i>
                     </button>
-                    <span class="font-title fw-bold fs-5 mocca-u-b0166e">🤖 Sugerencias IA</span>
+                    <span class="font-title fw-bold fs-5 mocca-u-b0166e"><i class="bi bi-stars me-2" aria-hidden="true"></i>Sugerencias IA</span>
                     <div class="ms-auto d-flex gap-2">
                         <a href="inventario.html" class="btn btn-outline-secondary btn-sm rounded-pill px-3">Ir a Inventario</a>
                     </div>
@@ -70,97 +69,62 @@
 
             <!-- Contenido Principal -->
             <main class="container-fluid p-4 flex-grow-1 mocca-u-19de0a">
-                
+
                 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
                     <div>
                         <h1 class="font-title fw-bold fs-4 mb-1 mocca-u-b0166e">Sugerencias Predictivas del Negocio</h1>
-                        <p class="text-muted small mb-0">Recomendaciones automatizadas según rotación de inventario y tendencias de venta.</p>
+                        <p class="text-muted small mb-1">Producción y precio sugeridos según ventas, stock y costos reales.</p>
+                        <p id="sugerencias-ultima" class="small text-muted mb-0" aria-live="polite">Sin generar todavía.</p>
                     </div>
-                    <span class="badge badge-ia px-3 py-2 rounded-pill">✨ Motor de Optimización Activo</span>
+                    <button id="btn-generar-sugerencias" type="button" class="btn btn-mocca-primary rounded-pill px-4 fw-bold">
+                        <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i><span id="btn-generar-label">Generar ahora</span>
+                    </button>
                 </div>
 
-                <!-- Fila de Tarjetas de Sugerencias -->
-                <div class="row g-3 mb-4" id="container-sugerencias">
-                    
-                    <!-- Tarjeta 1 -->
-                    <div class="col-12 col-md-6 col-lg-4">
-                        <div class="mocca-card p-3 shadow-sm h-100 d-flex flex-column justify-content-between">
-                            <div>
-                                <div class="d-flex justify-content-between align-items-center mb-2">
-                                    <span class="badge bg-light text-dark border">Categoría: Bistro</span>
-                                    <small class="text-muted">Prioridad Alta</small>
-                                </div>
-                                <h2 class="font-title fw-bold fs-6 mb-2 mocca-u-b0166e">Combo Bistro de Tarde</h2>
-                                <p class="small text-muted mb-3">
-                                    Promoción sugerida para horas de menor afluencia (2:00 p.m. – 4:00 p.m.): Club Sándwich + Smoothie de Fresa.
-                                </p>
-                                
-                                <div class="bg-light p-2 rounded mb-3 border">
-                                    <div class="row text-center g-1">
-                                        <div class="col-6 border-end">
-                                            <small class="text-muted d-block mocca-u-606efc">Costo Estimado</small>
-                                            <span class="fw-bold mocca-u-0ed0a1">$2.80</span>
-                                        </div>
-                                        <div class="col-6">
-                                            <small class="text-muted d-block mocca-u-606efc">Margen proyectado</small>
-                                            <span class="fw-bold text-success">58%</span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
+                <div id="sugerencias-alerta" class="alert alert-warning d-none" role="alert" aria-live="assertive"></div>
 
-                            <div class="d-flex gap-2 border-top pt-2">
-                                <button class="btn btn-mocca-primary btn-sm w-100 py-1" onclick="procesarAccion(this, 'aceptada')">Aceptar</button>
-                                <button class="btn btn-outline-danger btn-sm w-100 py-1" onclick="procesarAccion(this, 'descartada')">Descartar</button>
-                            </div>
+                <div class="mocca-card p-3 mb-4 shadow-sm">
+                    <div class="row g-2 align-items-end">
+                        <div class="col-12 col-md-3">
+                            <label for="filtro-estado" class="form-label small fw-semibold mb-1">Estado</label>
+                            <select id="filtro-estado" class="form-select form-select-sm">
+                                <option value="pendiente" selected>Pendientes</option>
+                                <option value="aceptada">Aceptadas</option>
+                                <option value="descartada">Descartadas</option>
+                                <option value="todas">Todas</option>
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-3">
+                            <label for="filtro-categoria" class="form-label small fw-semibold mb-1">Categoría</label>
+                            <select id="filtro-categoria" class="form-select form-select-sm">
+                                <option value="">Todas</option>
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label for="filtro-busqueda" class="form-label small fw-semibold mb-1">Buscar producto</label>
+                            <input id="filtro-busqueda" type="search" class="form-control form-control-sm" placeholder="Nombre del producto...">
                         </div>
                     </div>
-
-                    <!-- Tarjeta 2 -->
-                    <div class="col-12 col-md-6 col-lg-4">
-                        <div class="mocca-card p-3 shadow-sm h-100 d-flex flex-column justify-content-between">
-                            <div>
-                                <div class="d-flex justify-content-between align-items-center mb-2">
-                                    <span class="badge bg-light text-dark border">Categoría: Pastelería</span>
-                                    <small class="text-muted">Ajuste de Stock</small>
-                                </div>
-                                <h2 class="font-title fw-bold fs-6 mb-2 mocca-u-b0166e">Aumento en Producción de Crepas</h2>
-                                <p class="small text-muted mb-3">
-                                    Incrementar la preparación de mezcla para crepas de queso crema los fines de semana un +25%.
-                                </p>
-                                
-                                <div class="bg-light p-2 rounded mb-3 border">
-                                    <div class="row text-center g-1">
-                                        <div class="col-6 border-end">
-                                            <small class="text-muted d-block mocca-u-606efc">Costo Estimado</small>
-                                            <span class="fw-bold mocca-u-0ed0a1">$1.15</span>
-                                        </div>
-                                        <div class="col-6">
-                                            <small class="text-muted d-block mocca-u-606efc">Margen proyectado</small>
-                                            <span class="fw-bold text-success">64%</span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="d-flex gap-2 border-top pt-2">
-                                <button class="btn btn-mocca-primary btn-sm w-100 py-1" onclick="procesarAccion(this, 'aceptada')">Aceptar</button>
-                                <button class="btn btn-outline-danger btn-sm w-100 py-1" onclick="procesarAccion(this, 'descartada')">Descartar</button>
-                            </div>
-                        </div>
-                    </div>
-
                 </div>
 
-                <!-- Módulo Pendiente de Confirmación con Herber -->
-                <div class="mocca-card p-3 border-warning bg-light shadow-sm">
-                    <div class="d-flex align-items-center gap-2">
-                        <span class="fs-5">📌</span>
-                        <div>
-                            <h6 class="fw-bold mb-0 mocca-u-b0166e">Nota de Integración (Redes Sociales):</h6>
-                            <small class="text-muted">Pendiente de confirmar con Herber si se mantiene el submódulo de generación automática de publicaciones para redes sociales en esta pantalla.</small>
-                        </div>
-                    </div>
+                <div id="sugerencias-cargando" class="text-center text-muted py-5 d-none" aria-live="polite">
+                    <div class="spinner-border text-secondary mb-2" role="status" aria-hidden="true"></div>
+                    <p class="small mb-0">Calculando sugerencias...</p>
+                </div>
+
+                <div id="sugerencias-vacio" class="mocca-card p-4 text-center text-muted d-none">
+                    <p class="fs-5 mb-1">No hay sugerencias para mostrar.</p>
+                    <p class="small mb-0">Ejecuta <strong>Generar ahora</strong> o cambia los filtros.</p>
+                </div>
+
+                <div id="sugerencias-grid" class="row g-3"></div>
+
+                <div class="mocca-card p-3 mt-4 shadow-sm small text-muted">
+                    <h2 class="font-title fw-bold fs-6 mb-2 mocca-u-b0166e">Cómo leer una sugerencia</h2>
+                    <p class="mb-1"><strong>Por qué:</strong> resume los factores que explican la recomendación (demanda vs. promedio, stock vs. demanda diaria y margen).</p>
+                    <p class="mb-1"><strong>Cantidad:</strong> unidades extra a producir para cubrir la demanda esperada con un 10&nbsp;% de margen de seguridad, descontando el stock actual.</p>
+                    <p class="mb-1"><strong>Precio:</strong> parte del precio base y se ajusta ±5&nbsp;% según el índice de demanda, sin bajar del costo de referencia más el margen mínimo del negocio.</p>
+                    <p class="mb-0"><strong>Aceptar o descartar</strong> solo registra tu decisión: no cambia precios ni descuenta inventario automáticamente.</p>
                 </div>
 
             </main>
@@ -174,15 +138,62 @@
         </div>
     </div>
 
+    <!-- Modal de contenido para redes sociales -->
+    <div class="modal fade" id="modalContenido" tabindex="-1" aria-labelledby="modalContenidoLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5 font-title" id="modalContenidoLabel">Contenido para redes</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-12 col-md-5">
+                            <img id="contenido-imagen" src="" alt="" class="img-fluid rounded-3 border d-none">
+                        </div>
+                        <div class="col-12 col-md-7">
+                            <h3 id="contenido-titulo" class="fs-6 fw-bold mb-1"></h3>
+                            <p id="contenido-precio" class="small text-muted mb-3"></p>
+
+                            <label for="contenido-texto" class="form-label small fw-semibold mb-1">Texto para publicar</label>
+                            <textarea id="contenido-texto" class="form-control form-control-sm" rows="7" readonly></textarea>
+
+                            <label for="contenido-hashtags" class="form-label small fw-semibold mt-3 mb-1">Hashtags</label>
+                            <input id="contenido-hashtags" class="form-control form-control-sm" readonly>
+
+                            <p id="contenido-whatsapp-aviso" class="small text-danger mt-2 mb-0 d-none">Configura el teléfono de la empresa para generar el enlace de WhatsApp.</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer flex-wrap gap-2">
+                    <button id="btn-copiar-texto" type="button" class="btn btn-mocca-primary btn-sm rounded-pill px-3">
+                        <i class="bi bi-clipboard me-1" aria-hidden="true"></i>Copiar texto
+                    </button>
+                    <button id="btn-copiar-hashtags" type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+                        <i class="bi bi-hash me-1" aria-hidden="true"></i>Copiar hashtags
+                    </button>
+                    <button id="btn-descargar-imagen" type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+                        <i class="bi bi-download me-1" aria-hidden="true"></i>Descargar imagen
+                    </button>
+                    <a id="btn-abrir-whatsapp" class="btn btn-success btn-sm rounded-pill px-3" href="#" target="_blank" rel="noopener">
+                        <i class="bi bi-whatsapp me-1" aria-hidden="true"></i>WhatsApp
+                    </a>
+                    <a id="btn-abrir-instagram" class="btn btn-outline-danger btn-sm rounded-pill px-3" href="https://www.instagram.com/" target="_blank" rel="noopener">
+                        <i class="bi bi-instagram me-1" aria-hidden="true"></i>Instagram
+                    </a>
+                    <a id="btn-abrir-tiktok" class="btn btn-outline-dark btn-sm rounded-pill px-3" href="https://www.tiktok.com/" target="_blank" rel="noopener">
+                        <i class="bi bi-tiktok me-1" aria-hidden="true"></i>TikTok
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script>
-        function procesarAccion(btn, estado) {
-            const card = btn.closest('.col-12');
-            card.style.opacity = '0.5';
-            setTimeout(() => {
-                card.remove();
-            }, 300);
-        }
-    </script>
+    <script src="../js/config.js"></script>
+    <script src="../js/guard.js"></script>
+    <script src="../js/api.js"></script>
+    <script src="../js/adapters.js"></script>
+    <script src="../js/ui.js"></script>
 </body>
 </html>

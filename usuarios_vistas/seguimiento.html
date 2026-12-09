@@ -56,21 +56,23 @@
                 
                 <!-- Encabezado de la Orden -->
                 <div class="mocca-card p-3 mb-3 shadow-sm">
-                    <div class="d-flex justify-content-between align-items-center gap-2">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
                         <div>
-                            <span id="order-status-badge" class="badge px-2 py-1 rounded-pill fw-semibold mb-1 mocca-u-778e1b">
+                            <span id="order-status-badge" class="badge px-2 py-1 rounded-pill fw-semibold mb-1 mocca-u-778e1b" aria-live="polite">
                                 Orden Confirmada
                             </span>
                             <h1 class="font-title fw-bold fs-5 mb-0 mocca-u-b0166e">Pedido #MOC-84920</h1>
                             <p class="text-muted small mb-0 mocca-u-fb2a71">20 Oct 2026 — Entrega estimada: 30-45 min</p>
                         </div>
                         <div>
-                            <button class="btn btn-outline-secondary rounded-pill px-3 py-1 btn-sm fw-semibold" onclick="window.location.reload();">
+                            <button type="button" id="btn-actualizar-seguimiento" class="btn btn-outline-secondary rounded-pill px-3 py-1 btn-sm fw-semibold">
                                 🔄 Actualizar
                             </button>
                         </div>
                     </div>
                 </div>
+
+                <div id="seguimiento-alerta" class="alert alert-warning d-none mb-3" role="alert"></div>
 
                 <!-- Banner Alerta de Cancelado (Oculto por defecto) -->
                 <div id="cancelled-banner" class="card-cancelled-alert mb-3 d-none shadow-sm">
@@ -226,10 +228,36 @@
             document.getElementById('seg-total').textContent = '$0.00';
         }
 
-        document.addEventListener('DOMContentLoaded', async () => {
+        let actualizandoSeguimiento = false;
+
+        function mostrarAlertaSeguimiento(mensaje) {
+            const alerta = document.getElementById('seguimiento-alerta');
+            if (!alerta) return;
+            if (!mensaje) {
+                alerta.textContent = '';
+                alerta.classList.add('d-none');
+                return;
+            }
+            alerta.textContent = mensaje;
+            alerta.classList.remove('d-none');
+        }
+
+        async function cargarSeguimiento({ silencioso = false } = {}) {
+            if (actualizandoSeguimiento) return;
+            actualizandoSeguimiento = true;
+
             const listaContainer = document.getElementById('seguimiento-items-list');
+            const stepper = document.getElementById('stepper-container-card');
+            const boton = document.getElementById('btn-actualizar-seguimiento');
+            const etiquetaBoton = boton ? boton.textContent : '';
             const params = new URLSearchParams(window.location.search);
             const pedidoId = params.get('pedido');
+
+            if (boton && !silencioso) {
+                boton.disabled = true;
+                boton.textContent = 'Actualizando…';
+            }
+            listaContainer.setAttribute('aria-busy', 'true');
 
             try {
                 const crudo = pedidoId
@@ -237,6 +265,7 @@
                     : (await apiFetch('/pedidos/mios'))[0];
 
                 if (!crudo) {
+                    mostrarAlertaSeguimiento('');
                     mostrarVacio(listaContainer);
                     return;
                 }
@@ -256,7 +285,8 @@
                 meta.textContent = `${fechaCorta(crudo.fecha)} — ${entrega} · ${pedido.metodo_pago}`;
 
                 pintarPasos(pedido.estado_codigo, crudo.tipo_entrega);
-             listaContainer.innerHTML = (crudo.detalles || []).map((d) => {
+
+                listaContainer.innerHTML = (crudo.detalles || []).map((d) => {
                     const nombre = d.producto?.nombre || 'Producto';
                     const pers = d.personalizacion;
                     const unitario =
@@ -294,11 +324,35 @@
                 document.getElementById('seg-subtotal').textContent = dinero(crudo.subtotal);
                 document.getElementById('seg-envio').textContent = dinero(crudo.costo_envio);
                 document.getElementById('seg-total').textContent = dinero(crudo.total);
+                mostrarAlertaSeguimiento('');
             } catch (error) {
                 if (error.status === 401) return;
-                listaContainer.innerHTML = `<div class="text-center text-muted py-3 small">${esc(error.message || 'No se pudo cargar el pedido.')}</div>`;
-                document.getElementById('stepper-container-card').classList.add('d-none');
+                const mensaje = error.message || 'No se pudo cargar el pedido.';
+                if (!silencioso || !listaContainer.querySelector('h6')) {
+                    listaContainer.innerHTML = `<div class="text-center text-muted py-3 small">${esc(mensaje)}</div>`;
+                    stepper.classList.add('d-none');
+                }
+                mostrarAlertaSeguimiento(`${mensaje} Intenta de nuevo.`);
+            } finally {
+                actualizandoSeguimiento = false;
+                listaContainer.removeAttribute('aria-busy');
+                if (boton) {
+                    boton.disabled = false;
+                    boton.textContent = etiquetaBoton || '🔄 Actualizar';
+                }
             }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const boton = document.getElementById('btn-actualizar-seguimiento');
+            if (boton) {
+                boton.addEventListener('click', () => cargarSeguimiento());
+            }
+            cargarSeguimiento();
+
+            setInterval(() => {
+                if (!document.hidden) cargarSeguimiento({ silencioso: true });
+            }, 30000);
         });
     </script>
    

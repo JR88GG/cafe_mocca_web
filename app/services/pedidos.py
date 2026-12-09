@@ -17,6 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 from app import models, schemas
 from app.services import configuracion as configuracion_service
+from app.services import costos as costos_service
 
 TRANSICIONES_ESTADO = {
     models.EstadoPedido.recibido: {
@@ -225,12 +226,14 @@ def crear_pedido(
         db.flush()
 
         for item, producto, recargo, opciones_elegidas, pers_data in preparados:
+            costo_unitario = costos_service.costo_unitario_producto(db, producto.id)
             detalle = models.DetallePedido(
                 pedido_id=pedido.id,
                 producto_id=producto.id,
                 cantidad=item.cantidad,
                 precio_aplicado=producto.precio_base,
                 recargo_personalizacion=recargo,
+                costo_unitario_estimado=costo_unitario,
             )
             db.add(detalle)
             db.flush()

@@ -56,7 +56,7 @@
             <span id="checkout-alert-message"></span>
         </div>
 
-        <form id="form-checkout" novalidate>
+        <form id="form-checkout">
             <div class="row g-3 align-items-start">
                 
                 <!-- Columna Izquierda: Datos de Entrega y Pago -->
@@ -82,15 +82,15 @@
                         <div class="row g-2 mb-3">
                             <div class="col-12 col-sm-6">
                                 <label for="nombre-envio" class="form-label fw-semibold text-uppercase mb-1 mocca-u-9092f1">Nombre Completo</label>
-                                <input type="text" class="form-control form-control-mocca" id="nombre-envio" placeholder="Ej. Rodrigo Flores" required>
+                                <input type="text" class="form-control form-control-mocca" id="nombre-envio" placeholder="Ej. Rodrigo Flores" minlength="2" maxlength="100" autocomplete="name" required>
                             </div>
                             <div class="col-12 col-sm-6">
                                 <label for="telefono-envio" class="form-label fw-semibold text-uppercase mb-1 mocca-u-9092f1">Teléfono / WhatsApp</label>
-                                <input type="tel" class="form-control form-control-mocca" id="telefono-envio" placeholder="7000-0000" required>
+                                <input type="tel" class="form-control form-control-mocca" id="telefono-envio" placeholder="7000-0000" pattern="[0-9]{4}-?[0-9]{4}" maxlength="9" inputmode="tel" autocomplete="tel" title="Ingresa 8 dígitos, por ejemplo 7000-0000" required>
                             </div>
                             <div class="col-12" id="campo-direccion-container">
                                 <label for="direccion-detallada" class="form-label fw-semibold text-uppercase mb-1 mocca-u-9092f1">Dirección de Entrega (Usulután)</label>
-                                <input type="text" class="form-control form-control-mocca" id="direccion-detallada" placeholder="Colonia, pasaje, número de casa..." required>
+                                <input type="text" class="form-control form-control-mocca" id="direccion-detallada" placeholder="Colonia, pasaje, número de casa..." maxlength="255" autocomplete="street-address" required>
                             </div>
                         </div>
 

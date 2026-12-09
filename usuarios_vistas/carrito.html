@@ -116,12 +116,18 @@
      <script src="../js/config.js"></script>
      <script src="../js/api.js"></script>
      <script src="../js/carrito.js"></script>
-     <script src="../js/carrito.js"></script>
 <script>
     function esc(valor) {
         return String(valor ?? "").replace(/[&<>"']/g, (c) => ({
             "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
         }[c]));
+    }
+
+    function fechaPers(iso) {
+        if (!iso) return "";
+        const fecha = new Date(`${iso}T12:00:00`);
+        if (Number.isNaN(fecha.getTime())) return "";
+        return fecha.toLocaleDateString("es-SV", { day: "numeric", month: "short" });
     }
     let costoEnvioDomicilio = null;
 
@@ -162,9 +168,19 @@
             const totalItem = Carrito.totalLinea(item);
             subtotal += totalItem;
             const img = Carrito.resolverRuta(item.imagen_url);
-            const pers = item.personalizacion
-                ? `<small class="text-muted d-block">${esc(item.personalizacion.tamano || '')} ${esc(item.personalizacion.sabor_relleno || '')}</small>`
-                : '';
+            const p = item.personalizacion;
+            const lineasPers = [];
+            if (p) {
+                const tipo = [p.tamano, p.sabor_relleno].filter(Boolean).join(" · ");
+                if (tipo) lineasPers.push(esc(tipo));
+                if (p.extras) lineasPers.push(`Extras: ${esc(p.extras)}`);
+                if (p.mensaje) lineasPers.push(`Dedicatoria: ${esc(p.mensaje)}`);
+                if (p.notas) lineasPers.push(`Notas: ${esc(p.notas)}`);
+                if (p.fecha_entrega_deseada) lineasPers.push(`Entrega: ${esc(fechaPers(p.fecha_entrega_deseada))}`);
+            }
+            const pers = lineasPers
+                .map((linea) => `<small class="text-muted d-block">${linea}</small>`)
+                .join("");
 
             html += `
                 <div class="d-flex justify-content-between align-items-center border-bottom pb-3">

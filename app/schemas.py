@@ -11,7 +11,7 @@ la contraseña (ni siquiera su hash) nunca sale en una respuesta de la API.
 from datetime import datetime
 from decimal import Decimal
 from typing import Literal
-from pydantic import BaseModel, EmailStr, Field, model_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
 
 # ---------- Usuario / Autenticación ----------
@@ -196,7 +196,11 @@ class PedidoCreate(BaseModel):
     direccion_entrega: str | None = Field(default=None, max_length=255)
     metodo_pago_id: int = Field(gt=0)
     contacto_nombre: str = Field(min_length=2, max_length=100)
-    contacto_telefono: str = Field(min_length=6, max_length=20)
+    contacto_telefono: str = Field(
+        min_length=6,
+        max_length=20,
+        pattern=r"^[0-9+()\-\s]+$",
+    )
     notas: str | None = Field(default=None, max_length=255)
     fecha_entrega_programada: datetime | None = None
     detalles: list[DetallePedidoCreate] = Field(min_length=1)
@@ -340,3 +344,86 @@ class MovimientoInventarioOut(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+# ---------- Recetas ----------
+
+class RecetaInsumoCreate(BaseModel):
+    insumo_id: int = Field(gt=0)
+    cantidad: Decimal = Field(gt=0, max_digits=12, decimal_places=4)
+    unidad_medida_id: int = Field(gt=0)
+
+
+class RecetaCabeceraUpdate(BaseModel):
+    nombre: str = Field(default="Receta base", min_length=2, max_length=100)
+    rinde_cantidad: Decimal = Field(
+        default=Decimal("1"), gt=0, max_digits=10, decimal_places=2
+    )
+
+
+class RecetaInsumoOut(BaseModel):
+    insumo_id: int
+    cantidad: Decimal
+    unidad_medida_id: int
+    insumo: InsumoOut | None = None
+    unidad: UnidadMedidaOut | None = None
+
+
+class RecetaOut(BaseModel):
+    id: int
+    producto_id: int
+    producto_nombre: str
+    nombre: str
+    rinde_cantidad: Decimal
+    activa: bool
+    creado_en: datetime
+    precio_base: Decimal
+    insumos: list[RecetaInsumoOut] = Field(default_factory=list)
+    costo_unitario: Decimal | None = None
+    costo_total: Decimal | None = None
+
+
+# ---------- Sugerencias IA ----------
+
+class SugerenciaIAOut(BaseModel):
+    id: int
+    producto_id: int
+    producto_nombre: str
+    categoria_id: int
+    categoria_nombre: str
+    fecha_calculo: datetime
+    precio_base: Decimal
+    precio_sugerido: Decimal | None = None
+    cantidad_sugerida: int | None = None
+    costo_unitario_ref: Decimal | None = None
+    estado: str
+    stock_disponible: int
+    demanda_esperada: Decimal | None = None
+    indice_demanda: Decimal | None = None
+
+
+class SugerenciaIAUpdate(BaseModel):
+    estado: Literal["aceptada", "descartada"]
+
+
+class GenerarSugerenciasOut(BaseModel):
+    fecha_calculo: datetime
+    creadas: int
+    omitidas_sin_historial: int
+    omitidas_sin_datos: int
+
+
+class ContenidoOut(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    sugerencia_id: int
+    producto_id: int
+    titulo: str
+    texto: str = Field(alias="copy")
+    hashtags: list[str]
+    cta: str
+    imagen_url: str | None = None
+    whatsapp_url: str | None = None
+    mejor_dia: str | None = None
+    precio_texto: str | None = None
+    cantidad_texto: str | None = None

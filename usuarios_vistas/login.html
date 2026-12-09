@@ -96,7 +96,7 @@
                                 
                                 <!-- PANEL 1: INICIAR SESIÓN -->
                                 <div class="tab-pane fade show active" id="login-panel" role="tabpanel">
-                                    <form id="form-login" novalidate>
+                                    <form id="form-login">
                                         <div class="mb-3">
                                             <label for="login-email" class="form-label fw-semibold small text-uppercase mocca-u-b0166e">Correo Electrónico</label>
                                             <input type="email" class="form-control form-control-mocca" id="login-email" placeholder="usuario@cafemocca.com" required autocomplete="email">
@@ -120,10 +120,10 @@
 
                                 <!-- PANEL 2: CREAR CUENTA -->
                                 <div class="tab-pane fade" id="register-panel" role="tabpanel">
-                                    <form id="form-register" novalidate>
+                                    <form id="form-register">
                                         <div class="mb-3">
                                             <label for="reg-nombre" class="form-label fw-semibold small text-uppercase mocca-u-b0166e">Nombre Completo</label>
-                                            <input type="text" class="form-control form-control-mocca" id="reg-nombre" placeholder="Rodrigo Flores" required>
+                                            <input type="text" class="form-control form-control-mocca" id="reg-nombre" placeholder="Rodrigo Flores" minlength="2" maxlength="100" autocomplete="name" required>
                                         </div>
 
                                         <div class="mb-3">
@@ -134,7 +134,7 @@
                                         <div class="mb-3">
                                             <label for="reg-password" class="form-label fw-semibold small text-uppercase mocca-u-b0166e">Contraseña</label>
                                             <div class="input-group">
-                                                <input type="password" class="form-control form-control-mocca border-end-0" id="reg-password" placeholder="••••••••" required autocomplete="new-password">
+                                                <input type="password" class="form-control form-control-mocca border-end-0" id="reg-password" placeholder="••••••••" minlength="8" maxlength="72" required autocomplete="new-password">
                                                 <button class="btn btn-toggle-eye rounded-end-3 px-3" type="button" id="toggle-reg-password" aria-label="Mostrar u ocultar contraseña">👁️</button>
                                             </div>
                                         </div>

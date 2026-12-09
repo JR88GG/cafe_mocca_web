@@ -7,9 +7,18 @@ traducen HTTP; estos servicios se pueden probar sin levantar la API.
 
 from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app import models, schemas
+
+
+def listar_inventario(db: Session):
+    return (
+        db.query(models.InventarioProducto)
+        .options(joinedload(models.InventarioProducto.producto))
+        .order_by(models.InventarioProducto.producto_id)
+        .all()
+    )
 
 
 def crear_fila_inventario(
@@ -50,6 +59,9 @@ def crear_fila_inventario(
             status_code=status.HTTP_409_CONFLICT,
             detail="Ese producto ya tiene una fila de inventario",
         )
+    except Exception:
+        db.rollback()
+        raise
     db.refresh(fila)
     return fila
 
@@ -75,6 +87,10 @@ def actualizar_fila(
     for campo, valor in cambios.items():
         setattr(fila, campo, valor)
 
-    db.commit()
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
     db.refresh(fila)
     return fila
